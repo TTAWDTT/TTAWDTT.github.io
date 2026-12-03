@@ -1,79 +1,49 @@
 import type { GetStaticPaths, GetStaticProps } from "next";
+import type { BlogPostMeta, CommandPostItem } from "@/lib/blog";
+import type { BlogCategorySummary } from "@/lib/blog-categories";
 
-import { BlogShell } from "@/components/blog-shell";
-import { SmoothLink } from "@/components/smooth-link";
+import { useEffect } from "react";
+import NextHead from "next/head";
+import { useRouter } from "next/router";
+
+import { BlogIndexView } from "@/components/blog-index-view";
+import { getBlogPosts, getCommandPosts } from "@/lib/blog";
 import {
   getBlogCategory,
   getBlogCategoryPaths,
-  type BlogCategory,
+  legacyCategoryRedirects,
 } from "@/lib/blog-categories";
-import { getBlogPosts, type BlogPostMeta } from "@/lib/blog";
-import DefaultLayout from "@/layouts/default";
 
 type CategoryPageProps = {
-  category: BlogCategory;
+  category: BlogCategorySummary | null;
   posts: BlogPostMeta[];
+  commandPosts: CommandPostItem[];
+  title: string;
+  redirectTo?: string;
 };
 
-const groupPostsByYear = (posts: BlogPostMeta[]) =>
-  posts.reduce<Record<string, BlogPostMeta[]>>((groups, post) => {
-    groups[post.year] = [...(groups[post.year] || []), post];
+export default function CategoryPage({
+  category,
+  posts,
+  redirectTo,
+}: CategoryPageProps) {
+  const router = useRouter();
 
-    return groups;
-  }, {});
-
-export default function CategoryPage({ category, posts }: CategoryPageProps) {
-  const categoryPosts = posts.filter(
-    (post) => post.category.key === category.key,
-  );
-  const postsByYear = groupPostsByYear(categoryPosts);
-  const years = Object.keys(postsByYear).sort((a, b) => Number(b) - Number(a));
+  useEffect(() => {
+    if (redirectTo) {
+      router.replace(redirectTo);
+    }
+  }, [redirectTo, router]);
 
   return (
-    <DefaultLayout>
-      <BlogShell activeCategoryKey={category.key} posts={posts}>
-        <section className="blog-index" data-blog-category={category.key}>
-          <header className="blog-index__header">
-            <div>
-              <h1>{category.label}</h1>
-              <p>
-                {category.description} 共计 {categoryPosts.length} 篇。
-              </p>
-            </div>
-          </header>
-
-          {categoryPosts.length ? (
-            <div className="blog-index__list">
-              {years.map((year) => (
-                <section key={year} className="blog-archive">
-                  <h2 className="blog-archive__year">{year}</h2>
-                  <div className="blog-archive__items">
-                    {postsByYear[year].map((post) => (
-                      <SmoothLink
-                        key={post.slug}
-                        className="blog-archive__item"
-                        href={`/blog/${post.slug}`}
-                      >
-                        <time className="blog-archive__date">
-                          {post.dateLabel}
-                        </time>
-                        <span className="blog-archive__body">
-                          <span className="blog-archive__title">
-                            {post.title}
-                          </span>
-                        </span>
-                      </SmoothLink>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <div className="blog-empty">这个门类还没有文章。</div>
-          )}
-        </section>
-      </BlogShell>
-    </DefaultLayout>
+    <>
+      {redirectTo ? (
+        <NextHead>
+          <meta content={`0;url=${redirectTo}`} httpEquiv="refresh" />
+        </NextHead>
+      ) : null}
+      <BlogIndexView activeCategory={category?.key} posts={posts} />
+    </>
   );
 }
 
@@ -89,7 +59,28 @@ export const getStaticPaths: GetStaticPaths = async () => {
 export const getStaticProps: GetStaticProps<CategoryPageProps> = async ({
   params,
 }) => {
-  const category = getBlogCategory(String(params?.category));
+  const rawKey = String(params?.category);
+  const posts = getBlogPosts();
+  const commandPosts = getCommandPosts(posts);
+  const legacyRedirect = legacyCategoryRedirects[rawKey];
+
+  if (legacyRedirect) {
+    const target = legacyRedirect.targetCategory
+      ? getBlogCategory(legacyRedirect.targetCategory)
+      : null;
+
+    return {
+      props: {
+        category: target ? { key: target.key, label: target.label } : null,
+        posts,
+        commandPosts,
+        title: target ? `${target.label} · Blogs` : "Blogs",
+        redirectTo: legacyRedirect.href,
+      },
+    };
+  }
+
+  const category = getBlogCategory(rawKey);
 
   if (!category) {
     return {
@@ -99,8 +90,10 @@ export const getStaticProps: GetStaticProps<CategoryPageProps> = async ({
 
   return {
     props: {
-      category,
-      posts: getBlogPosts(),
+      category: { key: category.key, label: category.label },
+      posts,
+      commandPosts,
+      title: `${category.label} · Blogs`,
     },
   };
 };

@@ -1,101 +1,27 @@
 import type { GetStaticProps } from "next";
+import type { BlogPostMeta, CommandPostItem } from "@/lib/blog";
 
-import { BlogShell } from "@/components/blog-shell";
-import { SmoothLink } from "@/components/smooth-link";
-import { blogCategories } from "@/lib/blog-categories";
-import { getBlogPosts, type BlogPostMeta } from "@/lib/blog";
-import DefaultLayout from "@/layouts/default";
+import { BlogIndexView } from "@/components/blog-index-view";
+import { getBlogPosts, getCommandPosts } from "@/lib/blog";
 
 type BlogPageProps = {
   posts: BlogPostMeta[];
+  commandPosts: CommandPostItem[];
+  title: string;
 };
 
-const groupPostsByYear = (posts: BlogPostMeta[]) =>
-  posts.reduce<Record<string, BlogPostMeta[]>>((groups, post) => {
-    groups[post.year] = [...(groups[post.year] || []), post];
-
-    return groups;
-  }, {});
-
 export default function BlogPage({ posts }: BlogPageProps) {
-  const postsByYear = groupPostsByYear(posts);
-  const years = Object.keys(postsByYear).sort((a, b) => Number(b) - Number(a));
-  const getCategoryCount = (categoryKey: string) =>
-    posts.filter((post) => post.category.key === categoryKey).length;
-
-  return (
-    <DefaultLayout>
-      <BlogShell posts={posts}>
-        <section className="blog-index">
-          <header className="blog-index__header">
-            <div>
-              <h1>Archives</h1>
-              <p>目前共计 {posts.length} 篇日志。</p>
-            </div>
-          </header>
-
-          <div aria-label="Blog categories" className="blog-category-grid">
-            {blogCategories.map((category) => (
-              <SmoothLink
-                key={category.key}
-                className="blog-category-card"
-                href={`/blog/category/${category.key}`}
-              >
-                <span className="blog-category-card__name">
-                  {category.label}
-                </span>
-                <span className="blog-category-card__description">
-                  {category.description}
-                </span>
-                <span className="blog-category-card__count">
-                  {getCategoryCount(category.key)} 篇
-                </span>
-              </SmoothLink>
-            ))}
-          </div>
-
-          {posts.length ? (
-            <div className="blog-index__list">
-              {years.map((year) => (
-                <section key={year} className="blog-archive">
-                  <h2 className="blog-archive__year">{year}</h2>
-                  <div className="blog-archive__items">
-                    {postsByYear[year].map((post) => (
-                      <SmoothLink
-                        key={post.slug}
-                        className="blog-archive__item"
-                        href={`/blog/${post.slug}`}
-                      >
-                        <time className="blog-archive__date">
-                          {post.dateLabel}
-                        </time>
-                        <span className="blog-archive__body">
-                          <span className="blog-archive__title">
-                            {post.title}
-                          </span>
-                        </span>
-                      </SmoothLink>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <div className="blog-empty">
-              还没有文章。把 Markdown 文件放进{" "}
-              <code className="font-mono">content/blog</code> 后重新构建即可。
-            </div>
-          )}
-        </section>
-      </BlogShell>
-    </DefaultLayout>
-  );
+  return <BlogIndexView posts={posts} />;
 }
 
 export const getStaticProps: GetStaticProps<BlogPageProps> = async () => {
+  const posts = getBlogPosts();
+
   return {
     props: {
-      posts: getBlogPosts(),
+      posts,
+      commandPosts: getCommandPosts(posts),
+      title: "Blogs",
     },
   };
 };

@@ -1,6 +1,6 @@
 # TTAWDTT.github.io
 
-Personal site built with Next.js 16, HeroUI v3, Tailwind CSS v4, and Bun.
+Personal site built with Next.js 16 (Pages Router static export), Tailwind CSS v4, and KaTeX.
 
 ## Development
 
@@ -21,42 +21,47 @@ want to test Turbopack explicitly, run:
 bun run dev:turbo
 ```
 
-## Blog Editing
+## Site structure
 
-Blog content lives in one folder:
+- All routes share a persistent looping 1080p snowfall-in-forest video backdrop (`public/scenes/snowfall-forest.mp4`) with dark editorial film grading and a static poster fallback under `prefers-reduced-motion`.
+- `/` shows the dark editorial overview, recent posts, and timeline; `/about` shows the bio, research interests, and contact links.
+- `/blog` and `/blog/category/{agent,meteorology,misc}` list all posts with category tabs, search, and tag filters.
+- `/papers` lists publications from `data/papers.ts`.
+- Route navigation uses interruptible View Transitions with shared post-title morphs, unified blog category stage geometry, elastic sliding nav/tab indicators, FLIP filter reordering, and FLIP image lightbox zoom, with `prefers-reduced-motion` fallbacks.
+- Press `Cmd+K` or `Ctrl+K` anywhere to open the command palette.
+
+## Blog editing
+
+Store blog posts as Markdown files in:
 
 ```text
 content/blog
 ```
 
-Add or edit `.md` files there. The Blog page reads that folder at build time, lists the files in the left sidebar, and creates a page for each post.
-
-Each post title comes from the first `# Heading` in the file. If a file has no heading, the file name is used.
-
-Optional frontmatter can set the post mood and background. Put background images under `public`, then reference them with a leading `/`.
+Each post title comes from frontmatter `title` or the first `# Heading` in the file. If neither is present, the file name is used.
 
 ```md
 ---
-category: 技术
-mood: 清醒
-context: thinking with clouds and climate
-background: /blog-backgrounds/clouds.jpg
+date: 2026-12-01
+category: 气象学
+tags: 气象学, CNOP
+source: CNOP
 ---
 
 # Article title
 ```
 
-If `background` is missing, the article falls back to the mood color. If both are missing, it uses the default site theme.
-
-`category` can be `技术`, `日记`, or `随笔`. Category pages are generated at:
+`category` accepts `Agent`, `气象学`, or `杂谈` (legacy aliases map into these three categories). Category pages are generated at:
 
 ```text
-/blog/category/tech
-/blog/category/diary
-/blog/category/essay
+/blog/category/agent
+/blog/category/meteorology
+/blog/category/misc
 ```
 
-LaTeX is rendered with KaTeX. Inline math can use `$x^2$` or `\(x^2\)`, and display math can use `$$...$$` or `\[...\]`.
+Legacy category routes (`/blog/category/tech`, `/blog/category/diary`, `/blog/category/essay`) remain exported and redirect to `/blog` or `/blog/category/misc`.
+
+Markdown supports pipe-delimited tables, Obsidian image wikilinks (`![[file.png]]`, resolved from `public/blog-images/` unless prefixed with `/`), and KaTeX math (`$...$` inline, `$$...$$` display, and standalone `\[...\]` display blocks).
 
 ```bash
 bun run build

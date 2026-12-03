@@ -1,31 +1,96 @@
+export type BlogCategoryKey = "agent" | "meteorology" | "misc";
+
 export type BlogCategory = {
-  key: string;
+  key: BlogCategoryKey;
   label: string;
   description: string;
+  aliases: readonly string[];
 };
+
+export type BlogCategorySummary = Pick<BlogCategory, "key" | "label">;
 
 export const blogCategories = [
   {
-    key: "tech",
-    label: "技术",
-    description: "模型、代码、研究与工具笔记。",
+    key: "agent",
+    label: "Agent",
+    description: "智能体系统、评测与工作流笔记。",
+    aliases: ["agent", "agents", "ai agent", "智能体"],
   },
   {
-    key: "diary",
-    label: "日记",
-    description: "日期、心情和生活现场。",
+    key: "meteorology",
+    label: "气象学",
+    description: "CNOP、气候模式偏差订正与 AI 气象研究。",
+    aliases: ["meteorology", "气象学", "气象", "cnop", "climate", "weather"],
   },
   {
-    key: "essay",
-    label: "随笔",
-    description: "游离的想法、判断和片段。",
+    key: "misc",
+    label: "杂谈",
+    description: "日记、随笔与零散思考。",
+    aliases: [
+      "misc",
+      "杂谈",
+      "随笔",
+      "日记",
+      "essay",
+      "diary",
+      "notes",
+      "tech",
+      "技术",
+    ],
   },
 ] as const satisfies readonly BlogCategory[];
+
+export const legacyCategoryRedirects: Record<
+  string,
+  { targetCategory: BlogCategoryKey | null; href: string }
+> = {
+  tech: { targetCategory: null, href: "/blog" },
+  diary: { targetCategory: "misc", href: "/blog/category/misc" },
+  essay: { targetCategory: "misc", href: "/blog/category/misc" },
+};
 
 export function getBlogCategory(categoryKey: string) {
   return blogCategories.find((category) => category.key === categoryKey);
 }
 
 export function getBlogCategoryPaths() {
-  return blogCategories.map((category) => category.key);
+  return [
+    ...blogCategories.map((category) => category.key),
+    ...Object.keys(legacyCategoryRedirects),
+  ];
+}
+
+export function resolveBlogCategory(
+  rawCategory: string | undefined,
+  tags: string[],
+): BlogCategorySummary {
+  const candidates = [rawCategory, ...tags]
+    .filter((item): item is string => Boolean(item?.trim()))
+    .map((item) => item.trim().toLowerCase());
+
+  if (rawCategory?.trim()) {
+    const normalized = rawCategory.trim().toLowerCase();
+    const exact = blogCategories.find(
+      (category) =>
+        category.key === normalized ||
+        category.label.toLowerCase() === normalized ||
+        category.aliases.some((alias) => alias === normalized),
+    );
+
+    if (exact) {
+      return { key: exact.key, label: exact.label };
+    }
+  }
+
+  for (const category of blogCategories.slice(0, 2)) {
+    if (
+      candidates.some((token) =>
+        category.aliases.some((alias) => token.includes(alias)),
+      )
+    ) {
+      return { key: category.key, label: category.label };
+    }
+  }
+
+  return { key: blogCategories[2].key, label: blogCategories[2].label };
 }

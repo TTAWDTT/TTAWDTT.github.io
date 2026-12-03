@@ -1,39 +1,69 @@
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
+import type { CommandPostItem } from "@/lib/blog";
 
-import { Head } from "./head";
+import { useEffect, useState } from "react";
 
+import { CommandPalette } from "@/components/command-palette";
 import { Navbar } from "@/components/navbar";
+import { SceneCanvas } from "@/components/scene-canvas";
+import { SiteFooter } from "@/components/site-footer";
 
-export default function DefaultLayout({
-  backgroundImage,
-  children,
-  moodTheme,
-}: {
-  backgroundImage?: string | null;
-  children: React.ReactNode;
-  moodTheme?: string;
-}) {
-  const style = backgroundImage
-    ? ({
-        "--site-background-image": `url("${backgroundImage}")`,
-      } as CSSProperties)
-    : undefined;
+type SiteShellProps = {
+  commandPosts?: CommandPostItem[];
+  children: ReactNode;
+};
+
+export function SiteShell({ commandPosts, children }: SiteShellProps) {
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandOrigin, setCommandOrigin] = useState<DOMRect | null>(null);
+  const [collapsedTitle, setCollapsedTitle] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOrigin(null);
+        setCommandOpen((open) => !open);
+      }
+    };
+
+    const onTitleChange = (event: Event) => {
+      const detail = (event as CustomEvent<string | null>).detail;
+
+      setCollapsedTitle(detail ?? null);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("ttawdtt:header-title", onTitleChange);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("ttawdtt:header-title", onTitleChange);
+    };
+  }, []);
 
   return (
-    <div
-      className="site-frame relative flex min-h-screen flex-col"
-      data-has-background-image={backgroundImage ? "true" : undefined}
-      data-mood-theme={moodTheme}
-      style={style}
-    >
-      <Head />
-      <Navbar />
-      <main className="container mx-auto max-w-7xl flex-grow px-6 pt-16">
-        {children}
-      </main>
-      <footer className="flex w-full items-center justify-center py-3 text-sm text-muted">
-        Developed by <span className="ml-1 text-accent">TTAWDTT</span>
-      </footer>
+    <div className="site-shell">
+      <SceneCanvas />
+
+      <Navbar
+        collapsedTitle={collapsedTitle}
+        onOpenCommand={(rect) => {
+          setCommandOrigin(rect ?? null);
+          setCommandOpen(true);
+        }}
+      />
+      <div className="site-body">
+        <main className="site-main">{children}</main>
+        <SiteFooter />
+      </div>
+
+      <CommandPalette
+        open={commandOpen}
+        originRect={commandOrigin}
+        posts={commandPosts}
+        onClose={() => setCommandOpen(false)}
+      />
     </div>
   );
 }
