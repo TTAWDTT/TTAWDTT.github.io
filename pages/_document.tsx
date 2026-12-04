@@ -4,16 +4,21 @@ export default function Document() {
   return (
     <Html suppressHydrationWarning data-scroll-behavior="smooth" lang="zh-CN">
       <Head>
-        <link href="https://fonts.googleapis.com" rel="preconnect" />
         <link
+          as="font"
           crossOrigin="anonymous"
-          href="https://fonts.gstatic.com"
-          rel="preconnect"
+          href="/fonts/lxgw-wenkai-ui.woff2"
+          rel="preload"
+          type="font/woff2"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
-          rel="stylesheet"
+          as="font"
+          crossOrigin="anonymous"
+          href="/fonts/plus-jakarta-sans-normal.woff2"
+          rel="preload"
+          type="font/woff2"
         />
+        <link as="image" href="/scenes/snowfall-forest.jpg" rel="preload" />
       </Head>
       <body className="antialiased">
         <Main />

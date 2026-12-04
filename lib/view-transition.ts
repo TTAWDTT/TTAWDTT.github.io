@@ -24,9 +24,55 @@ let activeTransition: ViewTransition | null = null;
 let activePostSlug: string | null = null;
 let interruptAttached = false;
 let interruptedPointer: InterruptedPointer | null = null;
+let activeNavToken = 0;
 const slugListeners = new Set<() => void>();
+const prefetchedPaths = new Set<string>();
+const inflightPrefetches = new Map<string, Promise<void>>();
 const INTERACTIVE_SELECTOR =
   "a[href], button, [role='button'], input, textarea, select, summary, label";
+
+function normalizeRoutePath(href: string) {
+  const [withoutHash] = href.split("#");
+  const [pathname] = withoutHash.split("?");
+
+  return pathname || "/";
+}
+
+export function prefetchRoute(router: NextRouter, href: string) {
+  if (
+    typeof window === "undefined" ||
+    !href.startsWith("/") ||
+    href.endsWith(".html")
+  ) {
+    return Promise.resolve();
+  }
+
+  const path = normalizeRoutePath(href);
+
+  if (prefetchedPaths.has(path)) {
+    return Promise.resolve();
+  }
+
+  const pending = inflightPrefetches.get(path);
+
+  if (pending) {
+    return pending;
+  }
+
+  const request = router
+    .prefetch(path)
+    .then(() => {
+      prefetchedPaths.add(path);
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      inflightPrefetches.delete(path);
+    });
+
+  inflightPrefetches.set(path, request);
+
+  return request;
+}
 
 function ensureInterruptListener() {
   if (interruptAttached || typeof window === "undefined") {
@@ -136,14 +182,16 @@ export function prefersReducedMotion() {
   );
 }
 
-export function navigateWithTransition(
+export async function navigateWithTransition(
   router: NextRouter,
   href: string,
   options: TransitionOptions = {},
 ) {
   if (href === router.asPath) {
-    return Promise.resolve(true);
+    return true;
   }
+
+  const navToken = ++activeNavToken;
 
   if (activeTransition) {
     activeTransition.skipTransition();
@@ -155,6 +203,22 @@ export function navigateWithTransition(
   const root = document.documentElement;
   const reduceMotion = prefersReducedMotion();
   const direction: NavDirection = options.direction ?? "fade";
+  const normalizedPath = normalizeRoutePath(href);
+
+  // Ensure the destination route's JS/JSON are in memory before freezing the
+  // viewport inside document.startViewTransition().
+  if (!prefetchedPaths.has(normalizedPath)) {
+    await Promise.race([
+      prefetchRoute(router, normalizedPath),
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 900);
+      }),
+    ]);
+
+    if (navToken !== activeNavToken) {
+      return false;
+    }
+  }
 
   root.dataset.hasNavigated = "true";
 

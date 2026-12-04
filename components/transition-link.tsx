@@ -4,7 +4,7 @@ import type { NavDirection } from "@/lib/view-transition";
 import Link from "next/link";
 import { useRouter } from "next/router";
 
-import { navigateWithTransition } from "@/lib/view-transition";
+import { navigateWithTransition, prefetchRoute } from "@/lib/view-transition";
 
 type TransitionLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
@@ -28,6 +28,8 @@ export function TransitionLink({
   direction,
   transitionSlug,
   onClick,
+  onPointerEnter,
+  onFocus,
   target,
   children,
   ...props
@@ -57,7 +59,20 @@ export function TransitionLink({
   };
 
   return (
-    <Link {...props} href={href} target={target} onClick={handleClick}>
+    <Link
+      {...props}
+      href={href}
+      target={target}
+      onClick={handleClick}
+      onFocus={(event) => {
+        onFocus?.(event);
+        void prefetchRoute(router, href);
+      }}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event);
+        void prefetchRoute(router, href);
+      }}
+    >
       {children}
     </Link>
   );

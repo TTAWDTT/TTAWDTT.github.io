@@ -390,7 +390,7 @@ function renderImage({
 
   return `<img src="${escapeHtml(trimmedSrc)}" alt="${escapeHtml(
     alt,
-  )}"${sizeAttributes} loading="lazy" />`;
+  )}"${sizeAttributes} loading="lazy" decoding="async" />`;
 }
 
 function renderBlockImage(source: string) {

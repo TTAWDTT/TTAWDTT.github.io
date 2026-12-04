@@ -11,17 +11,47 @@ type PapersPageProps = {
   title: string;
 };
 
-function handleSpotlightMove(event: MouseEvent<HTMLElement>) {
-  const rect = event.currentTarget.getBoundingClientRect();
+const spotlightFrames = new WeakMap<HTMLElement, number>();
+const spotlightRects = new WeakMap<HTMLElement, DOMRect>();
 
-  event.currentTarget.style.setProperty(
-    "--mx",
-    `${event.clientX - rect.left}px`,
+function handleSpotlightEnter(event: MouseEvent<HTMLElement>) {
+  spotlightRects.set(
+    event.currentTarget,
+    event.currentTarget.getBoundingClientRect(),
   );
-  event.currentTarget.style.setProperty(
-    "--my",
-    `${event.clientY - rect.top}px`,
-  );
+}
+
+function handleSpotlightLeave(event: MouseEvent<HTMLElement>) {
+  const card = event.currentTarget;
+  const frame = spotlightFrames.get(card);
+
+  if (frame !== undefined) {
+    window.cancelAnimationFrame(frame);
+    spotlightFrames.delete(card);
+  }
+
+  spotlightRects.delete(card);
+}
+
+function handleSpotlightMove(event: MouseEvent<HTMLElement>) {
+  const card = event.currentTarget;
+  const rect = spotlightRects.get(card) ?? card.getBoundingClientRect();
+
+  spotlightRects.set(card, rect);
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+
+  if (spotlightFrames.has(card)) {
+    return;
+  }
+
+  const frame = window.requestAnimationFrame(() => {
+    spotlightFrames.delete(card);
+    card.style.setProperty("--mx", `${x}px`);
+    card.style.setProperty("--my", `${y}px`);
+  });
+
+  spotlightFrames.set(card, frame);
 }
 
 export default function PapersPage() {
@@ -40,6 +70,8 @@ export default function PapersPage() {
             <article
               key={paper.id}
               className="spotlight-card"
+              onMouseEnter={handleSpotlightEnter}
+              onMouseLeave={handleSpotlightLeave}
               onMouseMove={handleSpotlightMove}
             >
               <div className="spotlight-card__eyebrow">

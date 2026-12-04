@@ -1,6 +1,6 @@
 import type { BlogHeading } from "@/lib/blog";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
 import { ArrowUpIcon } from "@/components/icons";
@@ -12,7 +12,8 @@ type ReadingRailProps = {
 
 export function ReadingRail({ toc, meteorology = false }: ReadingRailProps) {
   const [activeId, setActiveId] = useState(toc[0]?.id ?? "");
-  const [progress, setProgress] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
+  const pctRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     setActiveId(toc[0]?.id ?? "");
@@ -49,42 +50,77 @@ export function ReadingRail({ toc, meteorology = false }: ReadingRailProps) {
   }, [toc]);
 
   useEffect(() => {
-    const updateProgress = () => {
-      const target = document.querySelector<HTMLElement>("article");
-      const docHeight = target
-        ? target.offsetTop + target.offsetHeight - window.innerHeight
+    let maxScroll = 0;
+    let frameId = 0;
+    const article = document.querySelector<HTMLElement>("article");
+
+    const measure = () => {
+      maxScroll = article
+        ? article.offsetTop + article.offsetHeight - window.innerHeight
         : document.documentElement.scrollHeight - window.innerHeight;
-
-      if (docHeight <= 0) {
-        setProgress(100);
-
-        return;
-      }
-
-      const ratio = Math.min(1, Math.max(0, window.scrollY / docHeight));
-
-      setProgress(Math.round(ratio * 100));
     };
 
-    updateProgress();
-    window.addEventListener("scroll", updateProgress, { passive: true });
-    window.addEventListener("resize", updateProgress);
+    const paint = () => {
+      frameId = 0;
+      const ratio =
+        maxScroll <= 0
+          ? 1
+          : Math.min(1, Math.max(0, window.scrollY / maxScroll));
+
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${ratio})`;
+      }
+
+      if (pctRef.current) {
+        pctRef.current.textContent = `${Math.round(ratio * 100)}%`;
+      }
+    };
+
+    const onScroll = () => {
+      if (frameId === 0) {
+        frameId = window.requestAnimationFrame(paint);
+      }
+    };
+
+    const onResize = () => {
+      measure();
+      onScroll();
+    };
+
+    measure();
+    paint();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+
+    const resizeObserver =
+      article && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(onResize)
+        : null;
+
+    if (article && resizeObserver) {
+      resizeObserver.observe(article);
+    }
 
     return () => {
-      window.removeEventListener("scroll", updateProgress);
-      window.removeEventListener("resize", updateProgress);
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+      }
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      resizeObserver?.disconnect();
     };
   }, []);
 
   return (
     <>
       <div
+        ref={barRef}
         aria-hidden="true"
         className={clsx(
           "scroll-progress",
           meteorology && "scroll-progress--atmo",
         )}
-        style={{ transform: `scaleX(${progress / 100})` }}
+        style={{ transform: "scaleX(0)" }}
       />
 
       <aside aria-label="文章目录" className="toc-rail">
@@ -114,7 +150,9 @@ export function ReadingRail({ toc, meteorology = false }: ReadingRailProps) {
           ) : null}
 
           <div className="toc-rail__foot">
-            <span className="toc-rail__pct">{progress}%</span>
+            <span ref={pctRef} className="toc-rail__pct">
+              0%
+            </span>
             <button
               aria-label="回到顶部"
               className="toc-rail__top"
