@@ -32,7 +32,7 @@ const STAGE_META: Record<
 > = {
   all: {
     title: "文章",
-    lead: "记录 Agent、气象动力学与日常思考的阶段性笔记。",
+    lead: "记录 Agent、气象动力学、Shijie 与日常思考。",
   },
   agent: {
     title: "Agent",
@@ -46,16 +46,23 @@ const STAGE_META: Record<
     title: "杂谈",
     lead: "日记、随笔、读博前夕的困惑与零散的顿悟。",
   },
+  shijie: {
+    title: "Shijie",
+    lead: "记录和 Shijie 在一起的日常与恋爱点滴。",
+  },
 };
 
 const TAB_ORDER: ReadonlyArray<"all" | BlogCategoryKey> = [
   "all",
-  "agent",
-  "meteorology",
-  "misc",
+  ...blogCategories.map((category) => category.key),
 ];
 
-let lastTabPillRect: { left: number; width: number } | null = null;
+let lastTabPillRect: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} | null = null;
 let lastTabExitAt = 0;
 
 export function BlogIndexView({ posts, activeCategory }: BlogIndexViewProps) {
@@ -162,7 +169,7 @@ export function BlogIndexView({ posts, activeCategory }: BlogIndexViewProps) {
   const countByCategory = (key: BlogCategoryKey) =>
     posts.filter((post) => post.category.key === key).length;
 
-  // Pattern g: shared elastic indicator across All / Agent / 气象学 / 杂谈
+  // Pattern g: shared elastic indicator across All and blog categories
   useLayoutEffect(() => {
     const nav = tabsRef.current;
     const pill = tabPillRef.current;
@@ -186,7 +193,9 @@ export function BlogIndexView({ posts, activeCategory }: BlogIndexViewProps) {
       const linkRect = activeLink.getBoundingClientRect();
       const next = {
         left: linkRect.left - navRect.left,
+        top: linkRect.top - navRect.top,
         width: linkRect.width,
+        height: linkRect.height,
       };
       const fromRecentTab =
         lastTabExitAt === 0 || Date.now() - lastTabExitAt < 450;
@@ -195,23 +204,25 @@ export function BlogIndexView({ posts, activeCategory }: BlogIndexViewProps) {
       tabPillAnimRef.current?.cancel();
       pill.style.opacity = "1";
       pill.style.width = `${next.width}px`;
-      pill.style.transform = `translate3d(${next.left}px, 0, 0)`;
+      pill.style.height = `${next.height}px`;
+      pill.style.transform = `translate3d(${next.left}px, ${next.top}px, 0)`;
 
       if (
         animate &&
         prev &&
         !prefersReducedMotion() &&
-        Math.abs(next.left - prev.left) > 1
+        (Math.abs(next.left - prev.left) > 1 ||
+          Math.abs(next.top - prev.top) > 1)
       ) {
         const sxStart = prev.width / Math.max(1, next.width);
 
         tabPillAnimRef.current = pill.animate(
           [
             {
-              transform: `translate3d(${prev.left}px, 0, 0) scaleX(${sxStart})`,
+              transform: `translate3d(${prev.left}px, ${prev.top}px, 0) scaleX(${sxStart})`,
             },
             {
-              transform: `translate3d(${next.left}px, 0, 0) scaleX(1)`,
+              transform: `translate3d(${next.left}px, ${next.top}px, 0) scaleX(1)`,
             },
           ],
           {
@@ -225,12 +236,20 @@ export function BlogIndexView({ posts, activeCategory }: BlogIndexViewProps) {
       lastTabExitAt = 0;
     };
 
+    let cancelled = false;
+
     syncTabPill(true);
     const onResize = () => syncTabPill(false);
 
     window.addEventListener("resize", onResize);
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) {
+        syncTabPill(false);
+      }
+    });
 
     return () => {
+      cancelled = true;
       lastTabExitAt = Date.now();
       window.removeEventListener("resize", onResize);
     };

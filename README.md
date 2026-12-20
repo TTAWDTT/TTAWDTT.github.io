@@ -25,7 +25,7 @@ bun run dev:turbo
 
 - All routes share a persistent looping 1080p snowfall-in-forest video backdrop (`public/scenes/snowfall-forest.mp4`) with dark editorial film grading and a static poster fallback under `prefers-reduced-motion`.
 - `/` shows the dark editorial overview, recent posts, and timeline; `/about` shows the bio, research interests, and contact links.
-- `/blog` and `/blog/category/{agent,meteorology,misc}` list all posts with category tabs, search, and tag filters.
+- `/blog` and `/blog/category/{agent,meteorology,misc,shijie}` list all posts with category tabs, search, and tag filters.
 - `/papers` lists publications from `data/papers.ts`.
 - Route navigation uses interruptible View Transitions with shared post-title morphs, unified blog category stage geometry, elastic sliding nav/tab indicators, FLIP filter reordering, and FLIP image lightbox zoom, with `prefers-reduced-motion` fallbacks.
 - Press `Cmd+K` or `Ctrl+K` anywhere to open the command palette.
@@ -51,12 +51,13 @@ source: CNOP
 # Article title
 ```
 
-`category` accepts `Agent`, `气象学`, or `杂谈` (legacy aliases map into these three categories). Category pages are generated at:
+`category` accepts `Agent`, `气象学`, `杂谈`, or `Shijie` (legacy aliases map into these categories). Category pages are generated at:
 
 ```text
 /blog/category/agent
 /blog/category/meteorology
 /blog/category/misc
+/blog/category/shijie
 ```
 
 Legacy category routes (`/blog/category/tech`, `/blog/category/diary`, `/blog/category/essay`) remain exported and redirect to `/blog` or `/blog/category/misc`.

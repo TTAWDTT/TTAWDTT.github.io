@@ -8,6 +8,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { Navbar } from "@/components/navbar";
 import { SceneCanvas } from "@/components/scene-canvas";
 import { SiteFooter } from "@/components/site-footer";
+import { blogCategories } from "@/lib/blog-categories";
 import { prefetchRoute } from "@/lib/view-transition";
 
 const CORE_ROUTES = [
@@ -15,10 +16,8 @@ const CORE_ROUTES = [
   "/about",
   "/blog",
   "/papers",
-  "/blog/category/agent",
-  "/blog/category/meteorology",
-  "/blog/category/misc",
-] as const;
+  ...blogCategories.map((category) => `/blog/category/${category.key}`),
+];
 
 type SiteShellProps = {
   commandPosts?: CommandPostItem[];

@@ -1,4 +1,4 @@
-export type BlogCategoryKey = "agent" | "meteorology" | "misc";
+export type BlogCategoryKey = "agent" | "meteorology" | "misc" | "shijie";
 
 export type BlogCategory = {
   key: BlogCategoryKey;
@@ -37,6 +37,12 @@ export const blogCategories = [
       "tech",
       "技术",
     ],
+  },
+  {
+    key: "shijie",
+    label: "Shijie",
+    description: "记录和 Shijie 在一起的日常与恋爱点滴。",
+    aliases: ["shijie"],
   },
 ] as const satisfies readonly BlogCategory[];
 
@@ -82,7 +88,11 @@ export function resolveBlogCategory(
     }
   }
 
-  for (const category of blogCategories.slice(0, 2)) {
+  for (const category of blogCategories) {
+    if (category.key === "misc") {
+      continue;
+    }
+
     if (
       candidates.some((token) =>
         category.aliases.some((alias) => token.includes(alias)),
@@ -92,5 +102,9 @@ export function resolveBlogCategory(
     }
   }
 
-  return { key: blogCategories[2].key, label: blogCategories[2].label };
+  const fallback =
+    blogCategories.find((category) => category.key === "misc") ??
+    blogCategories[0];
+
+  return { key: fallback.key, label: fallback.label };
 }
