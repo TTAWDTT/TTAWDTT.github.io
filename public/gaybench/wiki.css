@@ -1,0 +1,660 @@
+:root {
+  --text: #202122;
+  --secondary: #54595d;
+  --link: #3056a9;
+  --line: #a2a9b1;
+  --grid: #c8ccd1;
+  --paper: #f8f9fa;
+  --heading: Georgia, "Times New Roman", "Songti SC", SimSun, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  background: white;
+  color: var(--text);
+  margin: 0;
+  font:
+    16px/1.65 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main {
+  max-width: 1280px;
+  padding: 32px 36px;
+  margin: auto;
+}
+p {
+  margin: 0.75em 0;
+}
+h1,
+h2,
+h3 {
+  color: #101418;
+  margin: 0;
+  line-height: 1.35;
+}
+h1 {
+  font: normal 36px/1.22 var(--heading);
+}
+h2 {
+  font: normal 25px/1.4 var(--heading);
+  margin: 26px 0 12px;
+  border-bottom: 1px solid var(--grid);
+  padding-bottom: 5px;
+}
+h3 {
+  font-size: 17px;
+  margin: 22px 0 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  accent-color: #36c;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--link);
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover,
+button:enabled:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid #36c;
+  outline-offset: 2px;
+}
+button:disabled {
+  color: #72777d;
+  cursor: default;
+}
+.mast,
+nav,
+.between,
+.control,
+.note,
+.modal-head,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.mast {
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+.mast span,
+footer {
+  font-size: 13px;
+  color: var(--secondary);
+}
+nav {
+  font-size: 14px;
+  border-bottom: 1px solid var(--grid);
+}
+nav div,
+.switch,
+.filters,
+.code-row {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+nav a,
+nav button,
+nav [aria-current] {
+  display: inline-block;
+  line-height: 40px;
+  white-space: nowrap;
+}
+nav [aria-current] {
+  box-shadow: inset 0 -2px #202122;
+  font-weight: 600;
+}
+nav a:hover,
+nav button:enabled:hover {
+  box-shadow: inset 0 -2px var(--link);
+  text-decoration: none;
+}
+input:not([type="radio"], [type="checkbox"]),
+select {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 4px 9px;
+  height: 34px;
+  min-width: 0;
+}
+footer {
+  border-top: 1px solid var(--grid);
+  padding-top: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+dialog {
+  width: min(820px, 94vw);
+  max-width: none;
+  max-height: 88dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: white;
+  box-shadow: 0 3px 12px #0002;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: rgb(32 33 34 / 30%);
+}
+.modal-head {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  z-index: 3;
+}
+dialog h2 {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+#close {
+  font: 24px/1 sans-serif;
+  color: var(--secondary);
+  padding: 4px 8px;
+}
+#content {
+  padding: 18px 24px 22px;
+}
+#content h3:first-child {
+  margin-top: 0;
+}
+#content p {
+  margin: 6px 0;
+}
+.note {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.intro {
+  margin: 18px 0 22px;
+}
+.control {
+  margin-bottom: 9px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.switch {
+  gap: 0;
+}
+.switch button {
+  padding: 0 14px;
+  line-height: 1.25;
+}
+.switch button:first-child {
+  padding-left: 0;
+  border-right: 1px solid var(--grid);
+}
+.switch button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.switch span {
+  font-weight: 400;
+  color: var(--secondary);
+}
+.switch span::before {
+  content: "(";
+}
+.switch span::after {
+  content: ")";
+}
+.filters {
+  gap: 8px;
+}
+#search {
+  width: 210px;
+}
+table {
+  width: 100%;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: right;
+}
+th,
+td {
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  padding: 6px 9px;
+}
+tr > :last-child {
+  border-right: 0;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+th {
+  background: #eaecf0;
+  font-weight: 600;
+  text-align: center;
+  border-bottom-color: var(--line);
+}
+#board {
+  white-space: nowrap;
+}
+#board th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+}
+#board th button {
+  width: 100%;
+  text-align: inherit;
+  padding: 9px 6px;
+  color: inherit;
+}
+#board tbody tr {
+  cursor: pointer;
+  --row: white;
+}
+#board tbody tr:hover,
+#board tr:focus-within {
+  --row: #f0f4fa;
+}
+#board td {
+  background: var(--row);
+}
+#board td.name {
+  text-align: left;
+}
+.name button {
+  text-align: left;
+  line-height: 1.45;
+}
+.rank {
+  text-align: center;
+  color: var(--secondary);
+  font-size: 13px;
+  width: 4%;
+}
+#board .score {
+  background: #f0f5fc;
+}
+#board th.score {
+  background: #dee8f7;
+}
+#board .split {
+  border-left: 1px solid var(--line);
+}
+.empty,
+#status {
+  color: var(--secondary);
+  text-align: center;
+}
+#answers td:nth-child(3),
+#answers th:nth-child(3) {
+  text-align: left;
+  white-space: normal;
+}
+#answers td,
+#answers th {
+  white-space: nowrap;
+  text-align: center;
+}
+#answers .core td:nth-child(2) {
+  font-weight: 600;
+}
+#answers td:first-child {
+  color: var(--secondary);
+}
+
+.survey {
+  max-width: 880px;
+}
+.survey p {
+  max-width: 46em;
+}
+.survey .actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 22px;
+}
+.btn {
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 7px 15px;
+  line-height: 1.6;
+}
+.btn.primary {
+  color: white;
+  background: #36c;
+  border-color: #36c;
+}
+.btn:enabled:hover {
+  background: #fff;
+  text-decoration: none;
+}
+.btn.primary:enabled:hover {
+  background: #3056a9;
+}
+.btn:disabled {
+  background: #eaecf0;
+  color: #72777d;
+  border-color: #c8ccd1;
+}
+.btn.danger {
+  color: #b32424;
+}
+#quiz {
+  margin-top: 22px;
+}
+.between {
+  font-size: 14px;
+  color: var(--secondary);
+}
+#progress {
+  font-weight: 600;
+  color: var(--text);
+  outline: 0;
+}
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  height: 3px;
+  border: 0;
+  background: #eaecf0;
+}
+progress::-webkit-progress-bar {
+  background: #eaecf0;
+}
+progress::-webkit-progress-value {
+  background: #36c;
+}
+progress::-moz-progress-bar {
+  background: #36c;
+}
+.question {
+  padding: 19px 0 13px;
+  border-bottom: 1px solid #eaecf0;
+}
+.prompt {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  line-height: 1.65;
+}
+.num {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 8px 0 0 27px;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-height: 38px;
+  font-size: 14px;
+  color: var(--secondary);
+  line-height: 1.4;
+}
+.choices input,
+.opt input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.choices label:has(:checked) {
+  color: #234b96;
+  font-weight: 600;
+}
+.choices label:hover {
+  color: var(--text);
+}
+#quiz .actions {
+  justify-content: space-between;
+  margin: 16px 0 0;
+}
+#result p {
+  font-size: 15px;
+}
+.metrics {
+  margin: 18px 0;
+  width: min(420px, 100%);
+}
+.metrics th {
+  text-align: left;
+  font-weight: 500;
+  width: 65%;
+  background: var(--paper);
+  border-bottom-color: var(--grid);
+}
+.metrics td {
+  text-align: center;
+  font-size: 19px;
+  font-weight: 600;
+}
+.metrics tr:last-child th {
+  border-bottom: 0;
+}
+.opt {
+  margin: 20px 0 16px;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: 15px;
+}
+.opt input {
+  margin-top: 4px;
+}
+.error {
+  color: #b32424;
+}
+.error:empty,
+#withdraw-ok:empty {
+  display: none;
+}
+.code-row {
+  margin: 16px 0;
+  gap: 10px;
+}
+.code {
+  font-family: monospace;
+  width: 100%;
+  font-size: 14px;
+}
+.code-row .code {
+  max-width: 370px;
+}
+#withdrawn,
+#withdraw-ok {
+  color: #176946;
+  margin-top: 25px;
+}
+.survey dialog {
+  width: min(470px, 94vw);
+  padding: 24px;
+}
+.survey dialog .actions {
+  justify-content: space-between;
+}
+
+@media (max-width: 1100px) {
+  main {
+    padding: 24px;
+  }
+  #scroll {
+    overflow: auto;
+    max-height: 75vh;
+  }
+  #board td {
+    padding: 6px 8px;
+  }
+  #board .name {
+    position: sticky;
+    left: 0;
+    box-shadow: 1px 0 var(--line);
+  }
+  #board th.name {
+    z-index: 2;
+  }
+}
+@media (max-width: 700px) {
+  main {
+    padding: 18px 16px 30px;
+  }
+  body {
+    font-size: 15px;
+  }
+  h1 {
+    font-size: 30px;
+  }
+  h2 {
+    font-size: 22px;
+    margin-top: 22px;
+  }
+  .mast span {
+    font-size: 12px;
+  }
+  nav,
+  nav div {
+    gap: 14px;
+    font-size: 13px;
+  }
+  nav a,
+  nav button,
+  nav [aria-current] {
+    line-height: 42px;
+  }
+  .intro {
+    margin: 15px 0;
+    font-size: 14px;
+  }
+  .control {
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .filters {
+    width: 100%;
+  }
+  #search {
+    flex: 1;
+    width: auto;
+  }
+  table {
+    font-size: 13px;
+  }
+  #board th button {
+    padding: 9px 7px;
+  }
+  #board td {
+    padding: 6px 7px;
+  }
+  #board .name {
+    white-space: normal;
+    min-width: 114px;
+    max-width: 126px;
+  }
+  .rank {
+    font-size: 12px;
+  }
+  footer {
+    gap: 8px;
+  }
+  .modal-head {
+    padding: 12px 14px;
+  }
+  #content,
+  .survey dialog {
+    padding: 15px;
+  }
+  #answers td,
+  #answers th {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .choices {
+    margin: 9px 0 0;
+    gap: 2px;
+    grid-template-columns: 1.15fr repeat(4, 1fr);
+  }
+  .choices label {
+    min-height: 48px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .choices input {
+    width: 19px;
+    height: 19px;
+  }
+  .question {
+    padding: 14px 0 10px;
+  }
+  .prompt {
+    gap: 8px;
+    font-size: 15px;
+  }
+  #quiz {
+    margin-top: 16px;
+  }
+  #quiz .actions {
+    margin: 0;
+    padding: 14px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 365px) {
+  main {
+    padding-inline: 12px;
+  }
+  nav,
+  nav div {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .choices label {
+    font-size: 11px;
+  }
+  #answers td,
+  #answers th {
+    padding: 5px 2px;
+    font-size: 11px;
+  }
+}
