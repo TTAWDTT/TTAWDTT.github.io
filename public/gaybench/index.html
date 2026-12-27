@@ -181,6 +181,16 @@
         font-weight: 550;
         white-space: nowrap;
       }
+      .survey-link {
+        background: var(--purple);
+        border-color: var(--purple);
+        color: white;
+        text-decoration: none;
+      }
+      .survey-link:hover {
+        background: #5233b5;
+        border-color: #5233b5;
+      }
       #method {
         gap: 0;
       }
@@ -691,6 +701,25 @@
           font-size: 12px;
         }
       }
+      @media (max-width: 416px) {
+        h1 {
+          font-size: 26px;
+        }
+        .action {
+          padding: 0 7px;
+        }
+        .actions {
+          gap: 5px;
+        }
+      }
+      @media (max-width: 368px) {
+        .mark {
+          display: none;
+        }
+        h1 {
+          font-size: 23px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -704,6 +733,7 @@
           <span class="version">V2</span>
         </div>
         <div class="actions">
+          <a class="action survey-link" href="/gaybench/survey/">真人自测</a>
           <button class="action" id="method"><span>计分</span>说明</button>
           <button class="action primary" id="download" disabled>
             <svg
