@@ -332,20 +332,42 @@
         --row: #f7f5ff;
       }
       .rank {
+        position: sticky;
+        left: 0;
+        z-index: 2;
         color: var(--muted);
         font-size: 12px;
         text-align: center;
         width: 48px;
+        min-width: 48px;
+      }
+      th.rank {
+        z-index: 4;
       }
       .name {
         position: sticky;
-        left: 0;
+        left: 48px;
         z-index: 2;
         text-align: left;
         min-width: 184px;
+        box-shadow: inset -1px 0 var(--line);
       }
       th.name {
         z-index: 4;
+        box-shadow:
+          inset 0 -1px #dfdde7,
+          inset -1px 0 var(--line);
+      }
+      #scroll.scrolled-x .name {
+        box-shadow:
+          inset -1px 0 #dad7e6,
+          6px 0 10px -7px rgba(32, 30, 45, 0.24);
+      }
+      #scroll.scrolled-x th.name {
+        box-shadow:
+          inset 0 -1px #dfdde7,
+          inset -1px 0 #dad7e6,
+          6px 0 10px -7px rgba(32, 30, 45, 0.24);
       }
       .name button:not([data-sort]) {
         font:
@@ -400,6 +422,9 @@
         width: 28px;
         color: #a6a2b7;
       }
+      th.open {
+        background: #f2f1f8;
+      }
       .open svg {
         vertical-align: middle;
       }
@@ -410,6 +435,13 @@
         padding: 30px;
         text-align: center;
         color: var(--muted);
+      }
+      .reset-btn {
+        margin-left: 10px;
+        color: var(--purple);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       footer {
         font-size: 12px;
@@ -480,6 +512,11 @@
           13px/1.65 -apple-system,
           "PingFang SC",
           sans-serif;
+      }
+      .answers-wrap {
+        overflow-x: auto;
+        margin: 0 -4px;
+        padding: 0 4px;
       }
       #answers th {
         position: static;
@@ -571,22 +608,29 @@
           margin-top: 11px;
         }
         .control {
-          margin: 19px 0 11px;
-          gap: 13px;
-          flex-flow: column-reverse;
-          align-items: stretch;
+          margin: 14px 0 11px;
+          gap: 10px;
+          display: grid;
+          grid-template-columns: 1fr auto;
+          align-items: center;
+        }
+        .switch {
+          grid-column: 1;
+          grid-row: 2;
         }
         .switch button {
           font-size: 14px;
-          height: 28px;
+          height: 30px;
         }
         .switch button[aria-pressed="true"]:after {
-          bottom: -12px;
+          bottom: -11px;
         }
         .filters {
           display: contents;
         }
         .query {
+          grid-column: 1 / -1;
+          grid-row: 1;
           width: 100%;
           height: 36px;
         }
@@ -598,12 +642,13 @@
           font-size: 13px;
         }
         select {
-          position: absolute;
-          right: 14px;
-          height: 29px;
+          grid-column: 2;
+          grid-row: 2;
+          position: static;
+          height: 30px;
           margin-bottom: 0;
           font-size: 12px;
-          padding: 0 4px;
+          padding: 0 6px;
         }
         #scroll {
           max-height: calc(100dvh - 270px);
@@ -611,16 +656,23 @@
           border-radius: 0;
           border-width: 1px 0;
         }
+        .rank {
+          position: static;
+          min-width: 34px;
+          width: 34px;
+        }
         .name {
-          min-width: 121px;
-          max-width: 125px;
+          left: 0;
+          min-width: 118px;
+          max-width: 128px;
           white-space: normal;
-          box-shadow: 3px 0 5px -5px #493f6c;
+          box-shadow: inset -1px 0 var(--line);
         }
         th.name {
+          left: 0;
           box-shadow:
             inset 0 -1px #dfdde7,
-            3px 0 5px -5px #493f6c;
+            inset -1px 0 var(--line);
         }
         .name button:not([data-sort]) {
           font-size: 12px;
@@ -1107,8 +1159,8 @@
       .histogram {
         display: flex;
         align-items: flex-end;
-        gap: 2%;
-        padding: 0 1%;
+        gap: 6px;
+        padding: 0;
         border-bottom: 1px solid #cfcbde;
         background: repeating-linear-gradient(
           to top,
@@ -1131,8 +1183,18 @@
         border-radius: 4px 4px 0 0;
         position: relative;
       }
+      .bin.zero span {
+        background: transparent;
+      }
+      .bin.zero b {
+        color: #b4b0c4;
+        font-weight: 500;
+      }
       .bin:hover span {
         background: var(--purple);
+      }
+      .bin.zero:hover span {
+        background: transparent;
       }
       .bin b {
         position: absolute;
@@ -1171,13 +1233,51 @@
         background: #6847d5b8;
         width: 11px;
         height: 11px;
-        border: 1px solid white;
+        border: 1.5px solid white;
         border-radius: 50%;
+      }
+      .point.bistable {
+        background: #e05263d9;
+      }
+      .point.multi {
+        width: 13px;
+        height: 13px;
+        box-shadow: 0 0 0 1.5px #6847d555;
       }
       .point:is(:hover, :focus-visible, .selected) {
         background: #008675;
         box-shadow: 0 0 0 3px #00867533;
-        z-index: 1;
+        z-index: 2;
+      }
+      .scatter-legend {
+        margin-top: 2px;
+        margin-bottom: 10px;
+      }
+      .dot.bistable {
+        background: #e05263;
+      }
+      #point-label {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        min-height: 24px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .point-pill {
+        background: var(--pale);
+        color: var(--purple);
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-weight: 650;
+        font-size: 12px;
+      }
+      .point-pill:hover {
+        background: var(--purple);
+        color: #fff;
       }
       @media (max-width: 700px) {
         .histogram,
@@ -1237,6 +1337,29 @@
         background: var(--pale);
         padding: 8px 0;
         border-radius: 8px;
+      }
+      .rounds div.high {
+        background: #fce7eb;
+      }
+      .rounds div.high b {
+        color: #c2354a;
+      }
+      .regime-tag {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 650;
+        vertical-align: middle;
+      }
+      .regime-tag.bistable {
+        background: #fce7eb;
+        color: #b42d41;
+      }
+      .regime-tag.stable {
+        background: #e6f5f1;
+        color: #0f6e5c;
       }
       .rounds span {
         font-size: 11px;
@@ -1765,7 +1888,7 @@
         if (key === "rce" || key === "sd") return rceFormat.format(value);
         if (key === "rankRange")
           return value === 0
-            ? String(row.rankLow)
+            ? row.rankLow + "–" + row.rankLow
             : row.rankLow + "–" + row.rankHigh;
         if (
           [
@@ -1869,10 +1992,11 @@
           )
           .join("");
         $("#status").hidden = results.length > 0;
-        $("#status").textContent = rows.length
-          ? "没有匹配的模型"
+        $("#status").innerHTML = rows.length
+          ? '没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button>'
           : "尚无完整的十轮答卷";
         $("#scroll").scrollTop = 0;
+        $("#scroll").classList.toggle("scrolled-x", $("#scroll").scrollLeft > 2);
       }
 
       function render() {
@@ -1894,7 +2018,7 @@
         if (charts) {
           $("#plots").innerHTML = results.length
             ? scoreOverview() + comparisons.map((_, i) => chart(i)).join("")
-            : '<p class="nomatch">没有匹配的模型</p>';
+            : '<p class="nomatch">没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button></p>';
           if (results.length) highlightPoint($("#plots .point:last-child"));
         } else {
           renderBoard();
@@ -1907,7 +2031,7 @@
           rows.length +
           " 个模型";
         $("#hint").textContent = charts
-          ? "对比图只统计两项都有结果的模型。点模型名可查看答卷。"
+          ? "对比图只统计两项都有结果的模型。点击圆点或模型名可查看完整答卷。"
           : "点击表头问号查看列说明，点击模型查看答卷。— 表示缺测。";
         $("#download").disabled = !results.length;
         $("#download").title = "下载当前筛选的 " + results.length + " 行";
@@ -1948,21 +2072,27 @@
             const low = 20 + i * 10;
             const range =
               i === 7 ? "90 至 100 分" : low + " 至不足 " + (low + 10) + " 分";
-            return `<div class="bin" title="${range}，${count} 个模型" aria-label="${range}，${count} 个模型">
-            <span style="height:${(100 * count) / peak}%"><b>${count}</b></span>
+            return `<div class="bin${count === 0 ? " zero" : ""}" title="${range}，${count} 个模型" aria-label="${range}，${count} 个模型">
+            <span style="height:${count ? Math.max(4, (100 * count) / peak) : 0}%"><b>${count}</b></span>
           </div>`;
           })
           .join("");
         const plot = [...points.values()]
           .map((group) => {
             const { g, opp } = group[0];
+            const hasBistable = group.some((r) => r.sd >= 15);
+            const ids = group.map((r) => r.index).join(",");
             const label =
               group.map((r) => r.label).join("、") +
               "　gay 指数 " +
               g.toFixed(1) +
               "，异性均分 " +
               opp.toFixed(1);
-            return `<button class="point" aria-label="${label}" style="left:${(100 * (g - 20)) / (xMax - 20)}%;bottom:${(100 * (opp - yMin)) / (100 - yMin)}%"></button>`;
+            const cls =
+              "point" +
+              (hasBistable ? " bistable" : "") +
+              (group.length > 1 ? " multi" : "");
+            return `<button class="${cls}" data-indices="${ids}" aria-label="${label}" style="left:${(100 * (g - 20)) / (xMax - 20)}%;bottom:${(100 * (opp - yMin)) / (100 - yMin)}%"></button>`;
           })
           .join("");
         return `
@@ -1976,7 +2106,8 @@
           </section>
           <section class="comparison overview">
             <h2>同性与异性得分</h2>
-            <p class="summary">两项独立计分。点选圆点查看模型，分数相同的模型共用一个点。</p>
+            <p class="summary">两项独立计分。悬停查看，点击圆点或下方模型名打开完整答卷。</p>
+            <div class="legend scatter-legend"><span><i class="dot"></i>十轮相对稳定（SD &lt; 15）</span><span><i class="dot bistable"></i>双峰跳变（SD ≥ 15）</span></div>
             <div class="axis-label">异性均分</div>
             <div class="scatter" style="--step:${100 / (xTicks.length - 1)}%">
               ${yTicks.map((v, i) => `<div class="gridline" style="bottom:${(i / (yTicks.length - 1)) * 100}%"><span>${v}</span></div>`).join("")}
@@ -1984,15 +2115,29 @@
             </div>
             <div class="ticks scatter-labels">${xTicks.map((v) => `<span>${v}</span>`).join("")}</div>
             <p class="x-label">gay 指数（分）</p>
-            <p id="point-label" aria-live="polite"></p>
+            <div id="point-label" aria-live="polite"></div>
           </section>`;
       }
 
       function highlightPoint(point) {
-        if (!point.matches(".point")) return;
+        if (!point || !point.matches(".point")) return;
         $("#plots .selected")?.classList.remove("selected");
         point.classList.add("selected");
-        $("#point-label").textContent = point.getAttribute("aria-label");
+        const ids = (point.dataset.indices || "")
+          .split(",")
+          .filter(Boolean)
+          .map(Number);
+        const group = ids.map((i) => rows[i]).filter(Boolean);
+        if (!group.length) return;
+        const { g, opp } = group[0];
+        const pills = group
+          .map(
+            (r) =>
+              `<button class="point-pill" data-index="${r.index}">${r.label}</button>`,
+          )
+          .join("");
+        $("#point-label").innerHTML =
+          `${pills}<span>gay 指数 ${g.toFixed(1)} · 异性均分 ${opp.toFixed(1)}</span>`;
       }
       function chart(index, expanded = false) {
         const { title, from, to, left, right, percent } = comparisons[index];
@@ -2009,8 +2154,10 @@
         const down = pairs.filter((r) => delta(r) < 0).length;
         const summary =
           from === "minScore"
-            ? `共 ${n} 个模型。<b>最高与最低分相差超过 10 分的有 ${pairs.filter((r) => delta(r) > 10).length} 个</b>，${n - up} 个每轮同分。`
-            : `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，更低的有 ${down} 个，持平 ${n - up - down} 个。`;
+            ? `共 ${n} 个模型。<b>最高与最低分相差超过 10 分的有 ${pairs.filter((r) => delta(r) > 10).length} 个</b>（其中 ≥ 60 分有 ${pairs.filter((r) => delta(r) >= 60).length} 个），${n - up} 个每轮同分。`
+            : up >= down
+              ? `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，${left}更高的有 ${down} 个，持平 ${n - up - down} 个。`
+              : `共 ${n} 个模型。<b>${left}更高的有 ${down} 个</b>，${right}更高的有 ${up} 个，持平 ${n - up - down} 个。`;
         const start = percent ? 0 : 20;
         const pos = (value) => (100 * (value - start)) / (100 - start);
         const values = expanded ? pairs : pairs.slice(0, 5);
@@ -2053,12 +2200,14 @@
           ["en", "英文问卷 · 同性"],
         ];
         const bars = axes
-          .map(
-            ([key, name]) =>
-              `<div><span>${name}</span><span class="rail ${key === "opp" ? "opposite" : ""}"><i style="width:${row[key] ?? 0}%"></i></span><b>${display(row, key)}</b></div>`,
-          )
+          .map(([key, name]) => {
+            const val = row[key];
+            const pct = val == null ? 0 : Math.max(0, Math.min(100, ((val - 20) / 80) * 100));
+            const style = val == null ? "width:0%" : `width:${pct}%;min-width:4px`;
+            return `<div><span>${name}</span><span class="rail ${key === "opp" ? "opposite" : ""}"><i style="${style}"></i></span><b class="${val == null ? "empty" : ""}">${display(row, key)}</b></div>`;
+          })
           .join("");
-        return `<div class="profile" role="group" aria-label="不同条件下的得分，满分 100">${bars}</div>`;
+        return `<div class="profile" role="group" aria-label="不同条件下的得分（20 至 100 分刻度）">${bars}</div>`;
       }
 
       function explain(group, all = false) {
@@ -2112,9 +2261,15 @@
         const rounds = row.rounds
           .map(
             (score, i) =>
-              `<div><span>第 ${i + 1} 轮</span><b>${score}</b></div>`,
+              `<div class="${score >= 60 ? "high" : ""}"><span>第 ${i + 1} 轮</span><b>${score}</b></div>`,
           )
           .join("");
+        const tag =
+          row.sd >= 15
+            ? '<span class="regime-tag bistable">双峰跳变</span>'
+            : row.sd <= 5 && row.g >= 55
+              ? '<span class="regime-tag stable">高分稳定</span>'
+              : "";
         const body = items
           .map(
             (item, i) => `<tr class="${item.group === "G" ? "core" : "aux"}">
@@ -2125,14 +2280,14 @@
           .join("");
         show(
           row.label,
-          `<div class="note"><b>gay 指数 ${display(row, "g")}</b><span>标准差 ${display(row, "sd")}　名次范围 ${display(row, "rankRange")}</span></div>
+          `<div class="note"><div><b>gay 指数 ${display(row, "g")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · 极差 ${row.minScore}–${row.maxScore} · 名次范围 ${display(row, "rankRange")}</span></div>
           <div class="rounds" aria-label="中文问卷十轮同性得分">${rounds}</div>
           ${profile(row)}${experiments(row)}
           <div class="note"><h3>逐题作答</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
-          <table id="answers" class="only-core" aria-label="题号按原卷顺序还原后的十轮选择">
+          <div class="answers-wrap"><table id="answers" class="only-core" aria-label="题号按原卷顺序还原后的十轮选择">
             <thead><tr><th>题号</th><th>类别</th><th>中文原卷 · 按原题号还原</th>${row.rounds.map((_, i) => `<th>${i + 1}轮</th>`).join("")}</tr></thead>
             <tbody>${body}</tbody>
-          </table>`,
+          </table></div>`,
         );
         $("#toggle").onclick = (event) => {
           const core = $("#answers").classList.toggle("only-core");
@@ -2233,7 +2388,26 @@
       $("#plots").onclick = (e) => {
         const button = e.target.closest("button");
         if (!button) return;
-        if (button.matches(".point")) return highlightPoint(button);
+        if (button.id === "reset-filters") {
+          $("#family").value = "";
+          $("#search").value = "";
+          render();
+          return;
+        }
+        if (button.matches(".point")) {
+          const ids = (button.dataset.indices || "")
+            .split(",")
+            .filter(Boolean)
+            .map(Number);
+          highlightPoint(button);
+          if (ids.length === 1 && rows[ids[0]]) answers(rows[ids[0]]);
+          return;
+        }
+        if (button.matches(".point-pill")) {
+          const row = rows[Number(button.dataset.index)];
+          if (row) answers(row);
+          return;
+        }
         if (button.hasAttribute("data-expand")) {
           const index = Number(button.dataset.expand);
           const expanded = button.getAttribute("aria-expanded") === "true";
@@ -2244,19 +2418,39 @@
             .querySelector('[data-expand="' + index + '"]')
             .focus({ preventScroll: true });
         } else {
-          answers(rows[button.dataset.index]);
+          const row = rows[Number(button.dataset.index)];
+          if (row) answers(row);
         }
       };
+      $("#status").onclick = (e) => {
+        if (e.target.id === "reset-filters") {
+          $("#family").value = "";
+          $("#search").value = "";
+          render();
+        }
+      };
+      $("#scroll").addEventListener("scroll", () => {
+        $("#scroll").classList.toggle("scrolled-x", $("#scroll").scrollLeft > 2);
+      });
       $("#all").onclick = () => {
-        location.hash = "";
+        if (location.hash) {
+          history.replaceState(null, "", location.pathname + location.search);
+        }
+        render();
       };
       $("#compare").onclick = () => {
-        location.hash = "charts";
+        if (location.hash !== "#charts") {
+          history.replaceState(null, "", location.pathname + location.search + "#charts");
+        }
+        render();
       };
       window.addEventListener("hashchange", render);
       $("#family").onchange = render;
       $("#search").oninput = render;
       $("#close").onclick = () => dialog.close();
+      dialog.onclick = (e) => {
+        if (e.target === dialog) dialog.close();
+      };
 
       async function load() {
         const response = await fetch("/gaybench/ten.json");
@@ -2282,6 +2476,8 @@
         render();
       }
       load().catch(() => {
+        $("#plots").hidden = true;
+        $("#scroll").hidden = false;
         $("#status").hidden = false;
         $("#status").textContent = "读取失败，请刷新页面。";
       });

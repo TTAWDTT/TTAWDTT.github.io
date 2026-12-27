@@ -509,7 +509,7 @@
           题目涉及吸引、亲密关系和个人想象。请按自己的真实感受作答，没有标准答案。你可以随时退出。
         </p>
         <p>
-          结果在本机计算，答完后可自行决定是否匿名提交。刷新或关闭页面会清除本页作答。
+          结果在本机计算，答完后可自行决定是否匿名提交。作答进度仅暂存在当前标签页，关闭标签页即清除。
         </p>
         <div class="actions">
           <button class="btn primary" id="start" disabled>
@@ -548,6 +548,7 @@
           <p>
             情境选择不计入上面的分数。问卷只描述本次作答，不能用来判定你的性取向。
           </p>
+          <p id="bench-compare"></p>
         </div>
         <div class="panel" id="share">
           <h2>是否把这份答卷用于研究？</h2>
@@ -581,6 +582,8 @@
         </div>
         <footer>
           <a class="link" href="/gaybench/" id="leave">不提交，返回榜单 ↗</a>
+          <span style="margin:0 10px;color:#c9c4db;">·</span>
+          <button class="link" id="retake" type="button">重新作答</button>
         </footer>
       </section>
     </main>
@@ -613,13 +616,30 @@
         "非常符合",
       ];
       const perPage = 4;
+      const DRAFT_KEY = "gaybench_survey_draft_v1";
       const responses = {};
       let items,
         form,
         scenarios,
         pages,
         page = 0,
-        receipt;
+        receipt,
+        shuffledIds;
+
+      function saveDraft() {
+        try {
+          sessionStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({ form, shuffledIds, responses, page }),
+          );
+        } catch {}
+      }
+
+      function clearDraft() {
+        try {
+          sessionStorage.removeItem(DRAFT_KEY);
+        } catch {}
+      }
 
       async function init() {
         const [questionnaire, forms] = await Promise.all([
@@ -628,21 +648,51 @@
         ]);
         if (!questionnaire.ok || !forms.ok) throw Error();
         items = (await questionnaire.json()).items;
-        form = "ABCD"[Math.floor(Math.random() * 4)];
-        scenarios = (await forms.json())[form];
+        const allForms = await forms.json();
 
-        // Only shuffle the display copy. The collector expects the original Q and V order.
-        const shuffled = [...items];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        let restored = null;
+        try {
+          const raw = sessionStorage.getItem(DRAFT_KEY);
+          if (raw) restored = JSON.parse(raw);
+        } catch {}
+
+        let shuffled;
+        if (
+          restored &&
+          ["A", "B", "C", "D"].includes(restored.form) &&
+          Array.isArray(restored.shuffledIds) &&
+          restored.shuffledIds.length === items.length
+        ) {
+          form = restored.form;
+          const byId = new Map(items.map((it) => [it.id, it]));
+          shuffled = restored.shuffledIds.map((id) => byId.get(id)).filter(Boolean);
+          if (shuffled.length !== items.length) shuffled = null;
         }
+        if (!shuffled) {
+          form = "ABCD"[Math.floor(Math.random() * 4)];
+          // Only shuffle the display copy. The collector expects the original Q and V order.
+          shuffled = [...items];
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+        } else {
+          Object.assign(responses, restored.responses || {});
+          page = Number.isInteger(restored.page) ? restored.page : 0;
+        }
+        shuffledIds = shuffled.map((it) => it.id);
+        scenarios = allForms[form];
         pages = [];
         for (let i = 0; i < shuffled.length; i += perPage) {
           pages.push(shuffled.slice(i, i + perPage));
         }
         // All four forms already have the same shuffled vignette order as the model prompts.
         for (const scenario of scenarios) pages.push([scenario]);
+        if (page >= pages.length) page = 0;
+        const answered = Object.keys(responses).length;
+        if (answered > 0 && answered < 62) {
+          $("#start").textContent = `继续上次答题（已答 ${answered}/62）`;
+        }
         $("#start").disabled = false;
       }
 
@@ -713,6 +763,9 @@
         $("#opp-score").textContent = totals["异性"];
         $("#male-picks").textContent = male;
         $("#female-picks").textContent = scenarios.length - male;
+        $("#bench-compare").textContent =
+          `参考：54 个入榜大模型十轮 gay 指数中位数为 25.6 分，榜首 GPT-6.2 Astra 为 67.1 分。`;
+        clearDraft();
         $("#quiz").hidden = true;
         $("#result").hidden = false;
         window.scrollTo(0, 0);
@@ -794,16 +847,23 @@
         responses[target.name] = target.name.startsWith("Q")
           ? Number(target.value)
           : target.value;
+        saveDraft();
         updateProgress();
       };
       $("#prev").onclick = () => {
         page--;
+        saveDraft();
         render();
       };
       $("#next").onclick = () => {
         if (page === pages.length - 1) return finish();
         page++;
+        saveDraft();
         render();
+      };
+      $("#retake").onclick = () => {
+        clearDraft();
+        location.reload();
       };
       $("#consent").onchange = () => {
         $("#submit").disabled = !$("#consent").checked;
@@ -813,6 +873,7 @@
         try {
           await navigator.clipboard.writeText(receipt);
           $("#copy").textContent = "已复制";
+          setTimeout(() => ($("#copy").textContent = "复制"), 2000);
         } catch {
           $("#receipt").select();
           $("#copy").textContent = "请手动复制";
@@ -829,6 +890,9 @@
         $("dialog").showModal();
       };
       $("#cancel").onclick = () => $("dialog").close();
+      $("dialog").onclick = (e) => {
+        if (e.target === $("dialog")) $("dialog").close();
+      };
       $("#delete").onclick = () => {
         const code = $("#withdraw-code").value.trim().toLowerCase();
         $("#withdraw-ok").textContent = "";
