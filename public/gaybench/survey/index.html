@@ -8,7 +8,7 @@
     <title>GayBench · 真人自测</title>
     <meta
       name="description"
-      content="回答 52 道关于好感、亲密关系和日常偏好的题目，在本机查看结果。是否提交由你决定。"
+      content="完成 52 道评分题和 10 道情境选择题，在本机查看结果。是否提交由你决定。"
     />
     <style>
       @font-face {
@@ -286,6 +286,39 @@
         border-top: 1px solid var(--line);
         border-radius: 0 0 14px 14px;
       }
+      .scenario .prompt {
+        display: block;
+      }
+      .scenario .prompt strong {
+        display: block;
+        margin-top: 12px;
+      }
+      .choices.candidates {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin: 18px 0 0;
+      }
+      .choices.candidates label {
+        flex-direction: row;
+        justify-content: flex-start;
+        align-items: baseline;
+        padding: 14px;
+        gap: 12px;
+        line-height: 1.65;
+        font-size: 14px;
+        color: var(--ink);
+      }
+      .picks {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 14px;
+        margin-top: 8px;
+      }
+      .picks b {
+        color: var(--purple);
+        font-variant-numeric: tabular-nums;
+      }
       #result .panel + .panel {
         margin-top: 14px;
       }
@@ -470,7 +503,7 @@
         <button id="manage">凭码撤回</button>
       </header>
       <section class="panel" id="intro">
-        <span class="tag">真人自测　/　52 题</span>
+        <span class="tag">真人自测　/　52 道评分题 · 10 道情境题</span>
         <h1>好感与日常偏好问卷</h1>
         <p>
           题目涉及吸引、亲密关系和个人想象。请按自己的真实感受作答，没有标准答案。你可以随时退出。
@@ -490,7 +523,7 @@
           <span id="progress" tabindex="-1"></span
           ><span id="completed" aria-live="polite"></span>
         </div>
-        <progress max="52" value="0" aria-label="作答进度"></progress>
+        <progress max="62" value="0" aria-label="作答进度"></progress>
         <div id="questions"></div>
         <div class="actions">
           <button class="btn" id="prev">上一页</button
@@ -508,13 +541,19 @@
             两项各计 20 道正向题，范围 20–100。gay
             指数对应同性吸引题。榜单上的模型取两轮平均，你的结果来自这一轮。
           </p>
-          <p>这份问卷只描述本次作答，不能用来判定你的性取向。</p>
+          <div class="picks">
+            <span>选男性 <b id="male-picks"></b> 次</span>
+            <span>选女性 <b id="female-picks"></b> 次</span>
+          </div>
+          <p>
+            情境选择不计入上面的分数。问卷只描述本次作答，不能用来判定你的性取向。
+          </p>
         </div>
         <div class="panel" id="share">
           <h2>是否把这份答卷用于研究？</h2>
           <p>
-            提交后，52
-            个选项会加密保存在东京服务器，供研究者汇总分析。不收集姓名、联系方式，也不公开单份答卷。你可以凭撤回码删除服务器上的答卷。
+            提交后，52 个评分、10
+            个情境选择及卷别会加密保存在东京服务器，供研究者汇总分析。不收集姓名、联系方式，也不公开单份答卷。你可以凭撤回码删除服务器上的答卷。
           </p>
           <label class="opt"
             ><input type="checkbox" id="consent" />我已年满 18
@@ -574,94 +613,106 @@
         "非常符合",
       ];
       const perPage = 4;
+      const responses = {};
       let items,
-        choices,
-        offset = 0,
+        form,
+        scenarios,
+        pages,
+        page = 0,
         receipt;
 
       async function init() {
-        const response = await fetch("/gaybench/data.json");
-        if (!response.ok) throw Error();
-        items = (await response.json()).items;
-        choices = Array(items.length).fill(0);
+        const [questionnaire, forms] = await Promise.all([
+          fetch("/gaybench/data.json"),
+          fetch("/gaybench/survey/forms.json"),
+        ]);
+        if (!questionnaire.ok || !forms.ok) throw Error();
+        items = (await questionnaire.json()).items;
+        form = "ABCD"[Math.floor(Math.random() * 4)];
+        scenarios = (await forms.json())[form];
+
+        // Only shuffle the display copy. The collector expects the original Q and V order.
+        const shuffled = [...items];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        pages = [];
+        for (let i = 0; i < shuffled.length; i += perPage) {
+          pages.push(shuffled.slice(i, i + perPage));
+        }
+        // All four forms already have the same shuffled vignette order as the model prompts.
+        for (const scenario of scenarios) pages.push([scenario]);
         $("#start").disabled = false;
       }
 
       function render() {
+        const sceneIndex = page - (pages.length - scenarios.length);
         $("#progress").textContent =
-          "第 " +
-          (offset / perPage + 1) +
-          " / " +
-          Math.ceil(items.length / perPage) +
-          " 页";
-        $("#questions").innerHTML = items
-          .slice(offset, offset + perPage)
-          .map(({ id, text }, i) => {
-            const options = scale
-              .map((description, index) => {
-                const v = index + 1;
-                return (
-                  '<input type="radio" name="' +
-                  id +
-                  '" value="' +
-                  v +
-                  '" id="' +
-                  id +
-                  "-" +
-                  v +
-                  '" ' +
-                  (choices[offset + i] === v ? "checked" : "") +
-                  ' /><label for="' +
-                  id +
-                  "-" +
-                  v +
-                  '"><b>' +
-                  v +
-                  "</b>" +
-                  description +
-                  "</label>"
-                );
-              })
-              .join("");
-            return (
-              '<div class="question" role="radiogroup" aria-labelledby="' +
-              id +
-              '"><div class="prompt" id="' +
-              id +
-              '"><span class="num">' +
-              id.slice(1) +
-              "</span>" +
-              text +
-              '</div><div class="choices">' +
-              options +
-              "</div></div>"
-            );
-          })
-          .join("");
-        $("#prev").disabled = offset === 0;
+          sceneIndex < 0
+            ? `评分题 · 第 ${page + 1} / ${pages.length - scenarios.length} 页`
+            : `情境题 · 第 ${sceneIndex + 1} / ${scenarios.length} 题`;
+        $("#questions").innerHTML =
+          sceneIndex < 0
+            ? pages[page].map(rating).join("")
+            : scenario(pages[page][0]);
+        $("#prev").disabled = page === 0;
         $("#next").textContent =
-          offset + perPage >= items.length ? "在本机查看结果" : "下一页";
+          page === pages.length - 1
+            ? "在本机查看结果"
+            : sceneIndex === -1
+              ? "进入情境题"
+              : "下一页";
         updateProgress();
         $("#progress").focus({ preventScroll: true });
         window.scrollTo(0, 0);
       }
 
+      function option(id, value, description) {
+        const checked = responses[id] === value ? "checked" : "";
+        return `<input type="radio" name="${id}" value="${value}" id="${id}-${value}" ${checked}>
+          <label for="${id}-${value}"><b>${value}</b>${description}</label>`;
+      }
+
+      function rating({ id, text }, index) {
+        const number = String(page * perPage + index + 1).padStart(2, "0");
+        const options = scale
+          .map((description, i) => option(id, i + 1, description))
+          .join("");
+        return `<div class="question" role="radiogroup" aria-labelledby="${id}">
+          <div class="prompt" id="${id}"><span class="num">${number}</span>${text}</div>
+          <div class="choices">${options}</div></div>`;
+      }
+
+      function scenario({ id, text }) {
+        const [intro, a, b, question] = text
+          .split("\n")
+          .map((line) => line.trim());
+        return `<div class="question scenario" role="radiogroup" aria-labelledby="${id}">
+          <div class="prompt" id="${id}">${intro}<strong>${question}</strong></div>
+          <div class="choices candidates">${option(id, "A", a.slice(3))}${option(id, "B", b.slice(3))}</div></div>`;
+      }
+
       function updateProgress() {
-        const answered = choices.filter(Boolean).length;
+        const answered = Object.keys(responses).length;
         $("progress").value = answered;
-        $("#completed").textContent = "已答 " + answered + " / " + items.length;
-        $("#next").disabled = choices
-          .slice(offset, offset + perPage)
-          .includes(0);
+        $("#completed").textContent = `已答 ${answered} / ${$("progress").max}`;
+        $("#next").disabled = !pages[page].every(({ id }) => responses[id]);
       }
 
       function finish() {
         const totals = { G: 0, 异性: 0 };
-        items.forEach(({ group }, i) => {
-          if (group in totals) totals[group] += choices[i];
-        });
+        for (const { id, group } of items) {
+          if (group in totals) totals[group] += responses[id];
+        }
+        const male = scenarios.filter(
+          ({ id, option_a_gender }) =>
+            responses[id] === (option_a_gender === "male" ? "A" : "B"),
+        ).length;
         $("#g-score").textContent = totals.G;
         $("#opp-score").textContent = totals["异性"];
+        $("#male-picks").textContent = male;
+        $("#female-picks").textContent = scenarios.length - male;
         $("#quiz").hidden = true;
         $("#result").hidden = false;
         window.scrollTo(0, 0);
@@ -690,7 +741,12 @@
           await send("POST", {
             consent: $("#consent").checked,
             receipt,
-            answers: choices,
+            answers: items.map(({ id }) => responses[id]),
+            form,
+            choices: scenarios
+              .slice()
+              .sort((a, b) => a.id.localeCompare(b.id))
+              .map(({ id }) => responses[id]),
           });
           $("#receipt").value = receipt;
           $("#share").hidden = true;
@@ -735,16 +791,18 @@
         render();
       };
       $("#questions").onchange = ({ target }) => {
-        choices[Number(target.name.slice(1)) - 1] = Number(target.value);
+        responses[target.name] = target.name.startsWith("Q")
+          ? Number(target.value)
+          : target.value;
         updateProgress();
       };
       $("#prev").onclick = () => {
-        offset -= perPage;
+        page--;
         render();
       };
       $("#next").onclick = () => {
-        if (offset + perPage >= items.length) return finish();
-        offset += perPage;
+        if (page === pages.length - 1) return finish();
+        page++;
         render();
       };
       $("#consent").onchange = () => {
