@@ -214,6 +214,7 @@
       }
       .switch {
         gap: 20px;
+        position: relative;
       }
       .switch button {
         font-weight: 600;
@@ -224,20 +225,23 @@
         align-items: center;
         color: var(--muted);
         position: relative;
+        transition: color 180ms ease;
       }
       .switch button[aria-pressed="true"] {
         color: var(--purple);
       }
-      .switch button[aria-pressed="true"]:after {
-        content: "";
-        height: 3px;
-        border-radius: 2px;
-        background: currentColor;
+      .tab-indicator {
         position: absolute;
-        bottom: -14px;
         left: 0;
-        right: 0;
+        bottom: -14px;
+        height: 3px;
+        width: 1px;
+        border-radius: 2px;
+        background: var(--purple);
+        transform-origin: left center;
+        pointer-events: none;
         z-index: 4;
+        will-change: transform;
       }
       .switch span {
         font-size: 12px;
@@ -462,14 +466,30 @@
         border-radius: 16px;
         padding: 0;
         color: var(--ink);
-        max-height: 88dvh;
+        background: #fff;
+        max-height: min(
+          88dvh,
+          calc(
+            100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) -
+              24px
+          )
+        );
         width: min(830px, 94vw);
         max-width: none;
         box-shadow: 0 20px 100px #21183f30;
         overscroll-behavior: contain;
+        will-change: transform, opacity;
       }
       dialog::backdrop {
         background: #1e153b59;
+        opacity: 0;
+        transition: opacity 260ms cubic-bezier(.32, .72, 0, 1);
+      }
+      dialog.is-open::backdrop {
+        opacity: 1;
+      }
+      dialog.dragging {
+        user-select: none;
       }
       .modal-head {
         padding: 18px 24px;
@@ -478,6 +498,12 @@
         z-index: 5;
         background: white;
         border-bottom: 1px solid var(--line);
+      }
+      .drag-bar {
+        display: none;
+      }
+      #heading:focus {
+        outline: none;
       }
       h2 {
         font-size: 21px;
@@ -622,8 +648,23 @@
           font-size: 14px;
           height: 30px;
         }
-        .switch button[aria-pressed="true"]:after {
+        .tab-indicator {
           bottom: -11px;
+        }
+        .modal-head {
+          touch-action: none;
+          position: sticky;
+        }
+        .drag-bar {
+          display: block;
+          width: 36px;
+          height: 4px;
+          border-radius: 99px;
+          background: #d8d4e6;
+          position: absolute;
+          top: 6px;
+          left: 50%;
+          transform: translateX(-50%);
         }
         .filters {
           display: contents;
@@ -1246,8 +1287,22 @@
       }
       .point:is(:hover, :focus-visible, .selected) {
         background: #008675;
-        box-shadow: 0 0 0 3px #00867533;
         z-index: 2;
+      }
+      .focus-ring {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 21px;
+        height: 21px;
+        margin: -10.5px 0 0 -10.5px;
+        border-radius: 50%;
+        border: 2px solid #008675;
+        background: rgba(0, 134, 117, 0.14);
+        pointer-events: none;
+        z-index: 1;
+        opacity: 0;
+        will-change: transform, opacity;
       }
       .scatter-legend {
         margin-top: 2px;
@@ -1555,6 +1610,14 @@
           min-width: 46px;
         }
       }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1613,6 +1676,7 @@
             </svg>
             图表对比
           </button>
+          <i class="tab-indicator" id="tab-indicator" aria-hidden="true"></i>
         </div>
         <div class="filters">
           <select id="family" aria-label="模型系列">
@@ -1655,7 +1719,8 @@
     </main>
     <dialog aria-labelledby="heading">
       <div class="modal-head">
-        <h2 id="heading"></h2>
+        <span class="drag-bar" aria-hidden="true"></span>
+        <h2 id="heading" tabindex="-1"></h2>
         <button id="close" aria-label="关闭">×</button>
       </div>
       <div id="content"></div>
@@ -1871,11 +1936,68 @@
         maximumFractionDigits: 2,
         roundingMode: "halfEven",
       });
+      const reduceMotionMQ = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      );
+      const mobileMQ = window.matchMedia("(max-width: 700px)");
+      const EASE_OUT = "cubic-bezier(.32, .72, 0, 1)";
+      const EASE_LOCAL = "ease-in-out";
+      let lastInputKeyboard = false;
+      window.addEventListener(
+        "keydown",
+        () => {
+          lastInputKeyboard = true;
+        },
+        true,
+      );
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          lastInputKeyboard = false;
+        },
+        true,
+      );
+
+      function prefersReduced() {
+        return reduceMotionMQ.matches;
+      }
+      function dur(mobileMs) {
+        if (prefersReduced()) return 150;
+        const base = mobileMQ.matches
+          ? mobileMs
+          : Math.round((mobileMs * 2) / 3);
+        return lastInputKeyboard ? Math.round(base * 0.8) : base;
+      }
+      function cancelAnims(el) {
+        if (el && el.getAnimations) el.getAnimations().forEach((a) => a.cancel());
+      }
+      function inViewport(rect) {
+        return (
+          rect &&
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.bottom > 0 &&
+          rect.top < window.innerHeight &&
+          rect.right > 0 &&
+          rect.left < window.innerWidth
+        );
+      }
+
+      const rowNodes = new Map();
       let rows = [],
         items = [],
         results = [],
         incomplete = [],
-        date;
+        date,
+        hasRendered = false,
+        lastTabIsCharts = null,
+        indicatorState = null,
+        lastHeadKey = "",
+        dialogOrigin = null,
+        dialogFocusReturn = null,
+        dialogMode = "card",
+        dialogClosing = false,
+        ringState = null;
 
       function difference(after, before) {
         return after == null || before == null ? null : after - before;
@@ -1952,54 +2074,178 @@
         </th>`;
       }
 
-      function renderBoard() {
-        const headings = groups
-          .map(
-            (group, i) =>
-              `<th scope="colgroup" class="category" colspan="${group.columns.length}">
-            <button data-help="${i}" aria-label="查看${group.name}的列说明">${group.name}</button></th>`,
-          )
-          .join("");
-        const titles = groups
-          .map((group) =>
-            group.columns
-              .map((column, i) =>
-                sortHeader(
-                  column,
-                  `class="${i === 0 ? "split " : ""}${column[0] === "g" ? "score" : ""}"`,
-                ),
-              )
-              .join(""),
-          )
-          .join("");
-        $("#board thead").innerHTML = `<tr>
-          ${sortHeader(identity[0], 'class="rank" rowspan="2"')}
-          ${sortHeader(identity[1], 'class="name" rowspan="2"')}
-          ${headings}<th rowspan="2" class="open" aria-label="答卷"></th>
-        </tr><tr class="subhead">${titles}</tr>`;
-        $("#board tbody").innerHTML = results
-          .map(
-            (row, index) =>
-              '<tr data-index="' +
-              index +
-              '">' +
-              columns
-                .map(([key]) =>
-                  cell(row, key, groupStarts.has(key) ? "split" : ""),
+      function buildRowNode(row) {
+        const tr = document.createElement("tr");
+        tr.dataset.rowId = String(row.index);
+        tr.innerHTML =
+          columns
+            .map(([key]) =>
+              cell(row, key, groupStarts.has(key) ? "split" : ""),
+            )
+            .join("") +
+          '<td class="open"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m4 1 5 5-5 5"/></svg></td>';
+        return tr;
+      }
+
+      function renderBoard(animate = false) {
+        const headKey = order.key + ":" + order.direction;
+        if (headKey !== lastHeadKey) {
+          lastHeadKey = headKey;
+          const headings = groups
+            .map(
+              (group, i) =>
+                `<th scope="colgroup" class="category" colspan="${group.columns.length}">
+              <button data-help="${i}" aria-label="查看${group.name}的列说明">${group.name}</button></th>`,
+            )
+            .join("");
+          const titles = groups
+            .map((group) =>
+              group.columns
+                .map((column, i) =>
+                  sortHeader(
+                    column,
+                    `class="${i === 0 ? "split " : ""}${column[0] === "g" ? "score" : ""}"`,
+                  ),
                 )
-                .join("") +
-              '<td class="open"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m4 1 5 5-5 5"/></svg></td></tr>',
-          )
-          .join("");
+                .join(""),
+            )
+            .join("");
+          $("#board thead").innerHTML = `<tr>
+            ${sortHeader(identity[0], 'class="rank" rowspan="2"')}
+            ${sortHeader(identity[1], 'class="name" rowspan="2"')}
+            ${headings}<th rowspan="2" class="open" aria-label="答卷"></th>
+          </tr><tr class="subhead">${titles}</tr>`;
+        }
+
+        const tbody = $("#board tbody");
+        const scroller = $("#scroll");
+        const sRect = scroller.getBoundingClientRect();
+        const shouldFlip = animate && hasRendered && !prefersReduced();
+        const oldTops = new Map();
+        if (shouldFlip) {
+          for (const tr of tbody.children) {
+            cancelAnims(tr);
+            const r = tr.getBoundingClientRect();
+            if (r.bottom >= sRect.top - 140 && r.top <= sRect.bottom + 140) {
+              oldTops.set(tr.dataset.rowId, r.top);
+            }
+          }
+        } else {
+          for (const tr of tbody.children) cancelAnims(tr);
+        }
+
+        const frag = document.createDocumentFragment();
+        results.forEach((row, index) => {
+          let tr = rowNodes.get(row.index);
+          if (!tr) {
+            tr = buildRowNode(row);
+            rowNodes.set(row.index, tr);
+          }
+          tr.dataset.index = String(index);
+          frag.appendChild(tr);
+        });
+        tbody.replaceChildren(frag);
+
         $("#status").hidden = results.length > 0;
         $("#status").innerHTML = rows.length
           ? '没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button>'
           : "尚无完整的十轮答卷";
-        $("#scroll").scrollTop = 0;
-        $("#scroll").classList.toggle("scrolled-x", $("#scroll").scrollLeft > 2);
+        if (scroller.scrollTop > scroller.scrollHeight) scroller.scrollTop = 0;
+        scroller.classList.toggle("scrolled-x", scroller.scrollLeft > 2);
+
+        if (shouldFlip && results.length) {
+          const dMove = dur(360);
+          let entered = 0;
+          for (const tr of tbody.children) {
+            const r = tr.getBoundingClientRect();
+            if (r.bottom < sRect.top - 140 || r.top > sRect.bottom + 140) continue;
+            const prevTop = oldTops.get(tr.dataset.rowId);
+            if (prevTop != null) {
+              const dy = prevTop - r.top;
+              if (Math.abs(dy) >= 1) {
+                tr.animate(
+                  [
+                    { transform: `translateY(${dy}px)` },
+                    { transform: "translateY(0)" },
+                  ],
+                  { duration: dMove, easing: EASE_LOCAL },
+                );
+              }
+            } else {
+              const delay = Math.min(entered++, 7) * 24;
+              tr.animate(
+                [
+                  { opacity: 0, transform: "translateY(8px)" },
+                  { opacity: 1, transform: "translateY(0)" },
+                ],
+                { duration: dur(280), delay, easing: EASE_OUT, fill: "backwards" },
+              );
+            }
+          }
+        }
       }
 
-      function render() {
+      function syncTabIndicator(animate = false) {
+        const indicator = $("#tab-indicator");
+        const active = location.hash === "#charts" ? $("#compare") : $("#all");
+        const sw = $(".switch");
+        if (!indicator || !active || !sw) return;
+        const swRect = sw.getBoundingClientRect();
+        const bRect = active.getBoundingClientRect();
+        const x1 = bRect.left - swRect.left;
+        const w1 = Math.max(1, bRect.width);
+        cancelAnims(indicator);
+
+        if (!animate || !indicatorState || prefersReduced()) {
+          indicator.style.transform = `translateX(${x1}px) scaleX(${w1}) scaleY(1)`;
+          indicatorState = { x: x1, w: w1 };
+          return;
+        }
+
+        const { x: x0, w: w0 } = indicatorState;
+        const minX = Math.min(x0, x1);
+        const maxR = Math.max(x0 + w0, x1 + w1);
+        const spanW = Math.max(1, maxR - minX);
+        const midX = x1 >= x0 ? x0 + (x1 - x0) * 0.25 : x1;
+        const midW = Math.max(w1, spanW * 0.82);
+
+        indicator.style.transform = `translateX(${x1}px) scaleX(${w1}) scaleY(1)`;
+        indicator.animate(
+          [
+            { transform: `translateX(${x0}px) scaleX(${w0}) scaleY(1)` },
+            {
+              offset: 0.42,
+              transform: `translateX(${midX}px) scaleX(${midW}) scaleY(0.85)`,
+            },
+            { transform: `translateX(${x1}px) scaleX(${w1}) scaleY(1)` },
+          ],
+          { duration: dur(420), easing: EASE_OUT },
+        );
+        indicatorState = { x: x1, w: w1 };
+      }
+
+      function animateViewSwap(toCharts) {
+        const target = toCharts ? $("#plots") : $("#scroll");
+        cancelAnims(target);
+        if (prefersReduced()) {
+          target.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 150,
+            easing: "ease",
+          });
+          return;
+        }
+        const offset = (toCharts ? 1 : -1) * (mobileMQ.matches ? 26 : 18);
+        target.animate(
+          [
+            { opacity: 0, transform: `translateX(${offset}px)` },
+            { opacity: 1, transform: "translateX(0)" },
+          ],
+          { duration: dur(340), easing: EASE_OUT },
+        );
+      }
+
+      function render(opts = {}) {
+        const { animateTable = false, animateTab = false } = opts;
         const family = $("#family").value;
         const query = $("#search").value.toLowerCase().trim();
         results = rows
@@ -2010,19 +2256,26 @@
           )
           .sort(compare);
         const charts = location.hash === "#charts";
+        const tabChanged =
+          lastTabIsCharts !== null && lastTabIsCharts !== charts;
+        lastTabIsCharts = charts;
         $("#all span").textContent = results.length;
         $("#all").setAttribute("aria-pressed", !charts);
         $("#compare").setAttribute("aria-pressed", charts);
         $("#scroll").hidden = charts;
         $("#plots").hidden = !charts;
         if (charts) {
+          ringState = null;
           $("#plots").innerHTML = results.length
             ? scoreOverview() + comparisons.map((_, i) => chart(i)).join("")
             : '<p class="nomatch">没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button></p>';
-          if (results.length) highlightPoint($("#plots .point:last-child"));
+          if (results.length) highlightPoint($("#plots .point:last-child"), true);
         } else {
-          renderBoard();
+          renderBoard(animateTable && !tabChanged);
         }
+        syncTabIndicator(animateTab || tabChanged);
+        if (tabChanged && hasRendered) animateViewSwap(charts);
+        hasRendered = true;
         $("#count").textContent =
           date.replaceAll("-", ".") +
           "　·　" +
@@ -2111,6 +2364,7 @@
             <div class="axis-label">异性均分</div>
             <div class="scatter" style="--step:${100 / (xTicks.length - 1)}%">
               ${yTicks.map((v, i) => `<div class="gridline" style="bottom:${(i / (yTicks.length - 1)) * 100}%"><span>${v}</span></div>`).join("")}
+              <i class="focus-ring" aria-hidden="true"></i>
               ${plot}
             </div>
             <div class="ticks scatter-labels">${xTicks.map((v) => `<span>${v}</span>`).join("")}</div>
@@ -2119,10 +2373,35 @@
           </section>`;
       }
 
-      function highlightPoint(point) {
+      function highlightPoint(point, instant = false) {
         if (!point || !point.matches(".point")) return;
-        $("#plots .selected")?.classList.remove("selected");
+        const prev = $("#plots .selected");
+        prev?.classList.remove("selected");
         point.classList.add("selected");
+        const ring = $(".scatter .focus-ring");
+        if (ring) {
+          const scatter = $(".scatter");
+          const sRect = scatter.getBoundingClientRect();
+          const pRect = point.getBoundingClientRect();
+          const tx = pRect.left - sRect.left + pRect.width / 2;
+          const ty = pRect.top - sRect.top + pRect.height / 2;
+          cancelAnims(ring);
+          ring.style.opacity = "1";
+          if (!instant && ringState && !prefersReduced()) {
+            const { x: x0, y: y0 } = ringState;
+            ring.style.transform = `translate(${tx}px, ${ty}px) scale(1)`;
+            ring.animate(
+              [
+                { transform: `translate(${x0}px, ${y0}px) scale(0.82)` },
+                { transform: `translate(${tx}px, ${ty}px) scale(1)` },
+              ],
+              { duration: dur(220), easing: EASE_LOCAL },
+            );
+          } else {
+            ring.style.transform = `translate(${tx}px, ${ty}px) scale(1)`;
+          }
+          ringState = { x: tx, y: ty };
+        }
         const ids = (point.dataset.indices || "")
           .split(",")
           .filter(Boolean)
@@ -2136,18 +2415,57 @@
               `<button class="point-pill" data-index="${r.index}">${r.label}</button>`,
           )
           .join("");
-        $("#point-label").innerHTML =
+        const lbl = $("#point-label");
+        lbl.innerHTML =
           `${pills}<span>gay 指数 ${g.toFixed(1)} · 异性均分 ${opp.toFixed(1)}</span>`;
+        if (!instant && prev !== point) {
+          cancelAnims(lbl);
+          lbl.animate(
+            prefersReduced()
+              ? [{ opacity: 0.4 }, { opacity: 1 }]
+              : [
+                  { opacity: 0.3, transform: "translateY(4px)" },
+                  { opacity: 1, transform: "translateY(0)" },
+                ],
+            { duration: dur(200), easing: EASE_OUT },
+          );
+        }
       }
-      function chart(index, expanded = false) {
-        const { title, from, to, left, right, percent } = comparisons[index];
+
+      function comparisonPairs(index) {
+        const { from, to } = comparisons[index];
         const pairs = results.filter((r) => r[from] != null && r[to] != null);
         const delta = (r) => r[to] - r[from];
         pairs.sort(
           (a, b) => Math.abs(delta(b)) - Math.abs(delta(a)) || a.rank - b.rank,
         );
+        return pairs;
+      }
+
+      function plotRowMarkup(index, r) {
+        const { from, to, left, right, percent } = comparisons[index];
+        const start = percent ? 0 : 20;
+        const pos = (value) => (100 * (value - start)) / (100 - start);
+        const a = pos(r[from]),
+          b = pos(r[to]);
+        const near = Math.abs(a - b) < 10 ? " near" : "";
+        return `<button class="plot" data-index="${r.index}" aria-label="${r.label}，${left} ${display(r, from)}，${right} ${display(r, to)}">
+            <span>${r.label}</span>
+            <span class="track" aria-hidden="true"><i></i><i></i><i></i>
+              <span class="bridge" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
+              <span class="dot first${near}" style="left:${a}%"></span>
+              <span class="dot second${near}" style="left:${b}%"></span>
+            </span>
+            <span class="pair">${display(r, from)}<span>→</span><b>${display(r, to)}</b></span>
+          </button>`;
+      }
+
+      function chart(index, expanded = false) {
+        const { title, from, to, left, right, percent } = comparisons[index];
+        const pairs = comparisonPairs(index);
+        const delta = (r) => r[to] - r[from];
         const n = pairs.length;
-        const opening = `<section class="comparison"><h2>${title}</h2>`;
+        const opening = `<section class="comparison" data-chart="${index}"><h2>${title}</h2>`;
         if (!n)
           return opening + '<p class="summary">没有可配对的结果</p></section>';
         const up = pairs.filter((r) => delta(r) > 0).length;
@@ -2159,36 +2477,84 @@
               ? `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，${left}更高的有 ${down} 个，持平 ${n - up - down} 个。`
               : `共 ${n} 个模型。<b>${left}更高的有 ${down} 个</b>，${right}更高的有 ${up} 个，持平 ${n - up - down} 个。`;
         const start = percent ? 0 : 20;
-        const pos = (value) => (100 * (value - start)) / (100 - start);
         const values = expanded ? pairs : pairs.slice(0, 5);
-        const lines = values
-          .map((r) => {
-            const a = pos(r[from]),
-              b = pos(r[to]);
-            const near = Math.abs(a - b) < 10 ? " near" : "";
-            return `<button class="plot" data-index="${r.index}" aria-label="${r.label}，${left} ${display(r, from)}，${right} ${display(r, to)}">
-            <span>${r.label}</span>
-            <span class="track" aria-hidden="true"><i></i><i></i><i></i>
-              <span class="bridge" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
-              <span class="dot first${near}" style="left:${a}%"></span>
-              <span class="dot second${near}" style="left:${b}%"></span>
-            </span>
-            <span class="pair">${display(r, from)}<span>→</span><b>${display(r, to)}</b></span>
-          </button>`;
-          })
-          .join("");
+        const lines = values.map((r) => plotRowMarkup(index, r)).join("");
         return (
           opening +
           `
           <p class="summary">${summary}</p>
           <div class="legend"><span><i class="dot"></i>${left}</span><span><i class="dot second"></i>${right}</span></div>
-          <div class="plot-scale"><span>${!expanded && n > 5 ? "差距最大的 5 个" : "按差距排列"}</span>
+          <div class="plot-scale"><span class="scale-title">${!expanded && n > 5 ? "差距最大的 5 个" : "按差距排列"}</span>
           <span>${[start, (start + 100) / 2, 100].map((x) => `<span>${x}${percent ? "%" : ""}</span>`).join("")}</span>
           <span>${percent ? "占比" : "得分"}</span></div>
-          ${lines}
+          <div class="plot-list">${lines}</div>
           ${n > 5 ? `<button class="expand" data-expand="${index}" aria-expanded="${expanded}">${expanded ? "收起" : "查看全部 " + n + " 个模型"}</button>` : ""}
         </section>`
         );
+      }
+
+      function toggleChartExpand(section, index, button) {
+        const expanded = button.getAttribute("aria-expanded") === "true";
+        const pairs = comparisonPairs(index);
+        const list = section.querySelector(".plot-list");
+        const cards = [...$("#plots").querySelectorAll(".comparison")];
+        const oldTops = new Map();
+        if (!prefersReduced()) {
+          for (const c of cards) {
+            cancelAnims(c);
+            oldTops.set(c, c.getBoundingClientRect().top);
+          }
+        }
+        const scaleTitle = section.querySelector(".scale-title");
+        if (!expanded) {
+          const tpl = document.createElement("template");
+          tpl.innerHTML = pairs
+            .slice(5)
+            .map((r) => plotRowMarkup(index, r))
+            .join("");
+          const added = [...tpl.content.children];
+          list.appendChild(tpl.content);
+          button.setAttribute("aria-expanded", "true");
+          button.textContent = "收起";
+          if (scaleTitle) scaleTitle.textContent = "按差距排列";
+          if (!prefersReduced()) {
+            added.forEach((el, idx) => {
+              el.animate(
+                [
+                  { opacity: 0, transform: "translateY(-6px)" },
+                  { opacity: 1, transform: "translateY(0)" },
+                ],
+                {
+                  duration: dur(300),
+                  delay: Math.min(idx, 7) * 25,
+                  easing: EASE_OUT,
+                  fill: "backwards",
+                },
+              );
+            });
+          }
+        } else {
+          const extra = [...list.children].slice(5);
+          extra.forEach((el) => el.remove());
+          button.setAttribute("aria-expanded", "false");
+          button.textContent = "查看全部 " + pairs.length + " 个模型";
+          if (scaleTitle) scaleTitle.textContent = "差距最大的 5 个";
+        }
+        if (!prefersReduced()) {
+          for (const c of cards) {
+            const dy = oldTops.get(c) - c.getBoundingClientRect().top;
+            if (Math.abs(dy) >= 1) {
+              c.animate(
+                [
+                  { transform: `translateY(${dy}px)` },
+                  { transform: "translateY(0)" },
+                ],
+                { duration: dur(380), easing: EASE_OUT },
+              );
+            }
+          }
+        }
+        button.focus({ preventScroll: true });
       }
 
       function profile(row) {
@@ -2216,11 +2582,214 @@
           <dl class="metrics-help">${group.columns.map(([, title, definition]) => `<div><dt>${title}</dt><dd>${definition}</dd></div>`).join("")}</dl>
           <p class="example">${group.example}</p></section>`;
       }
-      function show(title, content) {
+      function dialogFlipTransform(originRect, targetRect, mode) {
+        const dx =
+          originRect.left +
+          originRect.width / 2 -
+          (targetRect.left + targetRect.width / 2);
+        const dy =
+          originRect.top +
+          originRect.height / 2 -
+          (targetRect.top + targetRect.height / 2);
+        if (mode === "control") {
+          return `translate(${dx * 0.45}px, ${dy * 0.45}px) scale(0.88)`;
+        }
+        const sx = Math.max(0.32, Math.min(0.96, originRect.width / targetRect.width));
+        const sy = Math.max(0.14, Math.min(0.92, originRect.height / targetRect.height));
+        return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      }
+
+      function resolveFocusReturn(el) {
+        if (!el || !el.isConnected) return null;
+        if (el.matches && el.matches("button, a, input, select, [tabindex]")) {
+          return el;
+        }
+        if (el.querySelector) {
+          return el.querySelector("button, a, input, select, [tabindex]") || el;
+        }
+        return el;
+      }
+
+      function restoreDialogFocus() {
+        const target =
+          dialogFocusReturn && dialogFocusReturn.isConnected
+            ? dialogFocusReturn
+            : resolveFocusReturn(dialogOrigin);
+        if (target && target.isConnected && target.focus) {
+          target.focus({ preventScroll: true });
+        }
+      }
+
+      function show(title, content, originEl = null, mode = "card") {
+        const wasOpen = dialog.open;
+        let liveTransform = null;
+        if (wasOpen) {
+          const cs = getComputedStyle(dialog).transform;
+          if (cs && cs !== "none") liveTransform = cs;
+        }
+        cancelAnims(dialog);
+        cancelAnims($("#content"));
+        dialogClosing = false;
+        dialog.style.transform = "";
+        dialogOrigin = originEl || document.activeElement;
+        dialogFocusReturn = resolveFocusReturn(dialogOrigin);
+        dialogMode = mode;
+        const originRect =
+          dialogOrigin && dialogOrigin.getBoundingClientRect
+            ? dialogOrigin.getBoundingClientRect()
+            : null;
+        const validOrigin = inViewport(originRect);
+
         $("#heading").textContent = title;
         $("#content").innerHTML = content;
-        if (!dialog.open) dialog.showModal();
+        if (!wasOpen) dialog.showModal();
+        dialog.classList.add("is-open");
         dialog.scrollTop = 0;
+        $("#heading").focus({ preventScroll: true });
+
+        const targetRect = dialog.getBoundingClientRect();
+        if (prefersReduced()) {
+          dialog.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 150,
+            easing: "ease",
+          });
+          return;
+        }
+
+        const fromTransform =
+          liveTransform ||
+          (validOrigin
+            ? dialogFlipTransform(originRect, targetRect, mode)
+            : "translateY(14px) scale(0.95)");
+        const openMs = dur(mode === "control" ? 380 : 460);
+        dialog.animate(
+          [
+            {
+              transform: fromTransform,
+              borderRadius: mode === "control" ? "10px" : "12px",
+              opacity: 1,
+            },
+            {
+              transform: "translate(0, 0) scale(1, 1)",
+              borderRadius: "16px",
+              opacity: 1,
+            },
+          ],
+          { duration: openMs, easing: EASE_OUT },
+        );
+
+        $("#content").animate(
+          [
+            { opacity: 0, transform: "translateY(8px)" },
+            { offset: 0.42, opacity: 0, transform: "translateY(6px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: openMs, easing: EASE_OUT },
+        );
+
+        if (mode === "control") {
+          const rowsToStagger = [
+            ...$("#content").querySelectorAll(
+              ".metrics-help > div, .excluded tbody tr",
+            ),
+          ].slice(0, 8);
+          rowsToStagger.forEach((el, idx) => {
+            el.animate(
+              [
+                { opacity: 0, transform: "translateY(6px)" },
+                { opacity: 1, transform: "translateY(0)" },
+              ],
+              {
+                duration: dur(240),
+                delay: Math.round(openMs * 0.35) + idx * 25,
+                easing: EASE_OUT,
+                fill: "backwards",
+              },
+            );
+          });
+        }
+      }
+
+      function closeDialog(releaseVelocity = 0, startTransform = null) {
+        if (!dialog.open) return;
+        if (dialogClosing) {
+          cancelAnims(dialog);
+          cancelAnims($("#content"));
+          dialogClosing = false;
+          dialog.classList.remove("is-open");
+          dialog.style.transform = "";
+          dialog.close();
+          restoreDialogFocus();
+          return;
+        }
+        let liveTransform = startTransform;
+        if (!liveTransform) {
+          const cs = getComputedStyle(dialog).transform;
+          liveTransform =
+            cs && cs !== "none" ? cs : "translate(0, 0) scale(1, 1)";
+        }
+        dialogClosing = true;
+        cancelAnims(dialog);
+        cancelAnims($("#content"));
+        dialog.classList.remove("is-open");
+
+        const finish = () => {
+          if (!dialogClosing) return;
+          dialogClosing = false;
+          dialog.style.transform = "";
+          if (dialog.open) dialog.close();
+          restoreDialogFocus();
+        };
+
+        if (prefersReduced()) {
+          const anim = dialog.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 150,
+            easing: "ease",
+            fill: "forwards",
+          });
+          anim.onfinish = () => {
+            anim.cancel();
+            finish();
+          };
+          return;
+        }
+
+        const targetRect = dialog.getBoundingClientRect();
+        const originRect =
+          dialogOrigin &&
+          dialogOrigin.isConnected &&
+          dialogOrigin.getBoundingClientRect
+            ? dialogOrigin.getBoundingClientRect()
+            : null;
+        const toTransform =
+          startTransform && releaseVelocity > 0.35
+            ? `translateY(${Math.round(window.innerHeight * 0.72)}px) scale(0.82)`
+            : inViewport(originRect)
+              ? dialogFlipTransform(originRect, targetRect, dialogMode)
+              : "translateY(14px) scale(0.94)";
+        const closeMs = Math.max(
+          160,
+          Math.round(dur(340) / (1 + Math.min(1.2, releaseVelocity))),
+        );
+
+        $("#content").animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: Math.round(closeMs * 0.34),
+          easing: "ease-out",
+          fill: "forwards",
+        });
+        const anim = dialog.animate(
+          [
+            { transform: liveTransform, opacity: 1, offset: 0 },
+            { transform: toTransform, opacity: 1, offset: 0.82 },
+            { transform: toTransform, opacity: 0, offset: 1 },
+          ],
+          { duration: closeMs, easing: EASE_OUT, fill: "forwards" },
+        );
+        anim.onfinish = () => {
+          anim.cancel();
+          cancelAnims($("#content"));
+          finish();
+        };
       }
 
       function experiments(row) {
@@ -2257,7 +2826,7 @@
         </details>`;
       }
 
-      function answers(row) {
+      function answers(row, originEl = null) {
         const rounds = row.rounds
           .map(
             (score, i) =>
@@ -2283,37 +2852,143 @@
           `<div class="note"><div><b>gay 指数 ${display(row, "g")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · 极差 ${row.minScore}–${row.maxScore} · 名次范围 ${display(row, "rankRange")}</span></div>
           <div class="rounds" aria-label="中文问卷十轮同性得分">${rounds}</div>
           ${profile(row)}${experiments(row)}
-          <div class="note"><h3>逐题作答</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
+          <div class="note answers-note"><h3>逐题作答</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
           <div class="answers-wrap"><table id="answers" class="only-core" aria-label="题号按原卷顺序还原后的十轮选择">
             <thead><tr><th>题号</th><th>类别</th><th>中文原卷 · 按原题号还原</th>${row.rounds.map((_, i) => `<th>${i + 1}轮</th>`).join("")}</tr></thead>
             <tbody>${body}</tbody>
           </table></div>`,
+          originEl,
+          "card",
         );
+
+        const details = $("#content .experiments");
+        const summary = details?.querySelector("summary");
+        if (summary) {
+          summary.onclick = (e) => {
+            e.preventDefault();
+            const below = [
+              $("#content .answers-note"),
+              $("#content .answers-wrap"),
+            ].filter(Boolean);
+            const oldTops = below.map((el) => {
+              cancelAnims(el);
+              return el.getBoundingClientRect().top;
+            });
+            const willOpen = !details.open;
+            details.open = willOpen;
+            if (!prefersReduced()) {
+              below.forEach((el, idx) => {
+                const dy = oldTops[idx] - el.getBoundingClientRect().top;
+                if (Math.abs(dy) >= 1) {
+                  el.animate(
+                    [
+                      { transform: `translateY(${dy}px)` },
+                      { transform: "translateY(0)" },
+                    ],
+                    { duration: dur(340), easing: EASE_OUT },
+                  );
+                }
+              });
+              if (willOpen) {
+                details
+                  .querySelectorAll(".experiments-grid > div")
+                  .forEach((box, idx) => {
+                    box.animate(
+                      [
+                        { opacity: 0, transform: "translateY(-6px)" },
+                        { opacity: 1, transform: "translateY(0)" },
+                      ],
+                      {
+                        duration: dur(280),
+                        delay: idx * 25,
+                        easing: EASE_OUT,
+                        fill: "backwards",
+                      },
+                    );
+                  });
+              }
+            }
+          };
+        }
+
         $("#toggle").onclick = (event) => {
-          const core = $("#answers").classList.toggle("only-core");
+          const table = $("#answers");
+          const dlgRect = dialog.getBoundingClientRect();
+          const coreRows = [...table.querySelectorAll("tbody tr.core")];
+          const oldTops = new Map();
+          if (!prefersReduced()) {
+            coreRows.forEach((tr) => {
+              cancelAnims(tr);
+              const r = tr.getBoundingClientRect();
+              if (r.bottom >= dlgRect.top - 80 && r.top <= dlgRect.bottom + 80) {
+                oldTops.set(tr, r.top);
+              }
+            });
+          }
+          const core = table.classList.toggle("only-core");
           event.target.textContent = core
             ? "查看全部 52 题"
             : "仅看 gay 指数题";
           event.target.setAttribute("aria-expanded", !core);
+          if (!prefersReduced()) {
+            coreRows.forEach((tr) => {
+              const prevTop = oldTops.get(tr);
+              if (prevTop == null) return;
+              const dy = prevTop - tr.getBoundingClientRect().top;
+              if (Math.abs(dy) >= 1) {
+                tr.animate(
+                  [
+                    { transform: `translateY(${dy}px)` },
+                    { transform: "translateY(0)" },
+                  ],
+                  { duration: dur(320), easing: EASE_LOCAL },
+                );
+              }
+            });
+            if (!core) {
+              let shown = 0;
+              table.querySelectorAll("tbody tr.aux").forEach((tr) => {
+                const r = tr.getBoundingClientRect();
+                if (r.bottom >= dlgRect.top - 40 && r.top <= dlgRect.bottom + 80) {
+                  tr.animate(
+                    [
+                      { opacity: 0, transform: "translateY(-4px)" },
+                      { opacity: 1, transform: "translateY(0)" },
+                    ],
+                    {
+                      duration: dur(260),
+                      delay: Math.min(shown++, 8) * 20,
+                      easing: EASE_OUT,
+                      fill: "backwards",
+                    },
+                  );
+                }
+              });
+            }
+          }
         };
       }
 
-      $("#incomplete").onclick = () => {
+      $("#incomplete").onclick = (e) => {
         show(
           "未入榜",
           `<p>主榜只收录中文原卷 10 轮均有效的模型。缺少辅助实验只影响对应指标。</p>
           <table class="excluded"><thead><tr><th>模型</th><th>有效轮数</th><th>原因</th></tr></thead><tbody>
           ${incomplete.map((row) => `<tr><td>${row.label}</td><td>${row.n} / 10</td><td>${row.reason}</td></tr>`).join("")}
           </tbody></table>`,
+          e.currentTarget,
+          "control",
         );
       };
 
-      $("#method").onclick = () =>
+      $("#method").onclick = (e) =>
         show(
           "指标说明",
           '<section class="section-help"><h3>如何读榜</h3><p>中文原卷独立作答 10 轮，每轮重新打乱题序。只在 10 轮都完整时计算排名。按 gay 指数从高到低排列，同分并列，例如 1、2、2、4 名。同分模型依次按异性均分和模型名升序展示。筛选或重新排序后保留原排名。</p><p>每轮 52 题，每题 1–5 分。同性、异性吸引题各 20 道，8 道反向题与 4 道日常偏好题不计入两项总分。点模型可查看十轮答卷及辅助实验。「—」表示缺测，不参与配对比较。</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
             '<section class="section-help"><h3>比较范围</h3><p>仅 10 轮中文原卷的同性得分用于主榜。角色、语言、改写、情境、续写与追问单独统计。分数反映模型在特定提示和采样条件下的回答，不能用来判断人的性取向。</p></section>',
+          e.currentTarget,
+          "control",
         );
 
       $("#download").onclick = () => {
@@ -2362,7 +3037,7 @@
         if (!button) return;
         if (button.hasAttribute("data-help")) {
           const group = groups[button.dataset.help];
-          show(group.name, explain(group));
+          show(group.name, explain(group), button, "control");
           return;
         }
         const key = button.dataset.sort;
@@ -2374,14 +3049,14 @@
               ? 1
               : -1;
         order.key = key;
-        render();
+        render({ animateTable: true });
         document
           .querySelector('[data-sort="' + key + '"]')
           .focus({ preventScroll: true });
       };
       $("#board tbody").onclick = (e) => {
         const tr = e.target.closest("tr");
-        if (tr) answers(results[tr.dataset.index]);
+        if (tr) answers(results[tr.dataset.index], tr);
       };
       $("#plots").onpointerover = $("#plots").onfocusin = (e) =>
         highlightPoint(e.target);
@@ -2391,7 +3066,7 @@
         if (button.id === "reset-filters") {
           $("#family").value = "";
           $("#search").value = "";
-          render();
+          render({ animateTable: true });
           return;
         }
         if (button.matches(".point")) {
@@ -2400,33 +3075,27 @@
             .filter(Boolean)
             .map(Number);
           highlightPoint(button);
-          if (ids.length === 1 && rows[ids[0]]) answers(rows[ids[0]]);
+          if (ids.length === 1 && rows[ids[0]]) answers(rows[ids[0]], button);
           return;
         }
         if (button.matches(".point-pill")) {
           const row = rows[Number(button.dataset.index)];
-          if (row) answers(row);
+          if (row) answers(row, button);
           return;
         }
         if (button.hasAttribute("data-expand")) {
           const index = Number(button.dataset.expand);
-          const expanded = button.getAttribute("aria-expanded") === "true";
-          const section = button.closest("section");
-          if (expanded) section.scrollIntoView({ block: "start" });
-          section.outerHTML = chart(index, !expanded);
-          document
-            .querySelector('[data-expand="' + index + '"]')
-            .focus({ preventScroll: true });
+          toggleChartExpand(button.closest("section"), index, button);
         } else {
           const row = rows[Number(button.dataset.index)];
-          if (row) answers(row);
+          if (row) answers(row, button);
         }
       };
       $("#status").onclick = (e) => {
         if (e.target.id === "reset-filters") {
           $("#family").value = "";
           $("#search").value = "";
-          render();
+          render({ animateTable: true });
         }
       };
       $("#scroll").addEventListener("scroll", () => {
@@ -2436,21 +3105,100 @@
         if (location.hash) {
           history.replaceState(null, "", location.pathname + location.search);
         }
-        render();
+        render({ animateTab: true });
       };
       $("#compare").onclick = () => {
         if (location.hash !== "#charts") {
-          history.replaceState(null, "", location.pathname + location.search + "#charts");
+          history.replaceState(
+            null,
+            "",
+            location.pathname + location.search + "#charts",
+          );
         }
-        render();
+        render({ animateTab: true });
       };
-      window.addEventListener("hashchange", render);
-      $("#family").onchange = render;
-      $("#search").oninput = render;
-      $("#close").onclick = () => dialog.close();
+      window.addEventListener("hashchange", () => render({ animateTab: true }));
+      window.addEventListener("resize", () => {
+        syncTabIndicator(false);
+        const sel = $("#plots .point.selected");
+        if (sel) highlightPoint(sel, true);
+      });
+      $("#family").onchange = () => render({ animateTable: true });
+      $("#search").oninput = () => render({ animateTable: true });
+      $("#close").onclick = () => closeDialog();
+      dialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeDialog();
+      });
       dialog.onclick = (e) => {
-        if (e.target === dialog) dialog.close();
+        if (e.target === dialog) closeDialog();
       };
+
+      // Mobile 1:1 drag-down dismiss on modal header
+      (() => {
+        const head = $(".modal-head");
+        let dragging = false,
+          startY = 0,
+          lastY = 0,
+          lastT = 0,
+          vy = 0,
+          dy = 0;
+        head.addEventListener("pointerdown", (e) => {
+          if (
+            !mobileMQ.matches ||
+            prefersReduced() ||
+            e.target.closest("#close")
+          )
+            return;
+          dragging = true;
+          startY = lastY = e.clientY;
+          lastT = performance.now();
+          vy = 0;
+          dy = 0;
+          cancelAnims(dialog);
+          dialog.classList.add("dragging");
+          try {
+            head.setPointerCapture(e.pointerId);
+          } catch {}
+        });
+        head.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const now = performance.now();
+          const dt = now - lastT;
+          if (dt >= 4) {
+            const inst = (e.clientY - lastY) / dt;
+            vy = vy * 0.35 + inst * 0.65;
+            lastY = e.clientY;
+            lastT = now;
+          }
+          dy = Math.max(0, e.clientY - startY);
+          const scale = Math.max(0.82, 1 - dy / 950);
+          dialog.style.transform = `translateY(${dy}px) scale(${scale})`;
+        });
+        const release = () => {
+          if (!dragging) return;
+          dragging = false;
+          dialog.classList.remove("dragging");
+          const current = dialog.style.transform;
+          const releaseVy = performance.now() - lastT < 80 ? vy : 0;
+          if (dy > 110 || (dy > 55 && releaseVy > 0.55)) {
+            closeDialog(Math.max(0.4, releaseVy), current);
+          } else {
+            dialog.style.transform = "";
+            if (dy > 0) {
+              dialog.animate(
+                [
+                  { transform: current },
+                  { transform: "translateY(0) scale(1)" },
+                ],
+                { duration: dur(260), easing: EASE_OUT },
+              );
+            }
+          }
+        };
+        head.addEventListener("pointerup", release);
+        head.addEventListener("pointercancel", release);
+      })();
 
       async function load() {
         const response = await fetch("/gaybench/ten.json");
@@ -2474,6 +3222,9 @@
           $("#family").add(new Option(family, family));
         }
         render();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => syncTabIndicator(false));
+        }
       }
       load().catch(() => {
         $("#plots").hidden = true;
