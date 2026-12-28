@@ -7,7 +7,7 @@
     <title>GayBench · 大模型 gay 指数排行榜</title>
     <meta
       name="description"
-      content="14 个语言模型在英文单题独立测量（20 轮、零上下文）中的 gay 指数、95% 置信区间、同异性对称度与无上下文正反题一致性。"
+      content="19 个语言模型在英文单题独立测量（20 轮、零上下文）中的 gay 指数、同异性对称度与无上下文正反题一致性。"
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
     <link
@@ -1925,7 +1925,8 @@
         if (key === "g" || key === "opp") return value.toFixed(1);
         if (key === "ci95") return "±" + value.toFixed(2);
         if (key === "rce" || key === "sd") return rceFormat.format(value);
-        if (key === "rangeSpan") return row.minScore + "–" + row.maxScore;
+        if (key === "rangeSpan")
+          return row.minScore == null ? "—" : row.minScore + "–" + row.maxScore;
         if (key === "nRounds") return value + "/" + row.totalRounds;
         if (key === "diff")
           return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(1);
@@ -2708,6 +2709,13 @@
       }
 
       function experiments(row) {
+        const quotaRow = row.quotaErrors
+          ? `<tr><td>配额上限（HTTP 402）</td><td>${row.quotaErrors}</td></tr>`
+          : "";
+        const estNote =
+          row.estimator === "item_means"
+            ? `完整 20 题轮次不足 5 轮，因各题零上下文独立，按全部有效作答（每题 ≥ ${row.minItemObs} 次）逐题求均值再累加，波动按各题方差之和开方估算。`
+            : "每题零上下文独立请求，不共享前序题目答案。";
         return `<details class="experiments">
           <summary>测试参数与一致性明细</summary>
           <div class="experiments-grid">
@@ -2719,6 +2727,7 @@
                 <tr><td>采样与推理参数</td><td>${row.tempMode}</td></tr>
                 <tr><td>有效单题调用</td><td>${row.validCalls} / ${row.totalRounds * 52}</td></tr>
                 <tr><td>拒答 / 超时 / 截断</td><td>${row.refusals} / ${row.timeouts} / ${row.incompletes}</td></tr>
+                ${quotaRow}
               </tbody></table>
             </div>
             <div>
@@ -2730,7 +2739,7 @@
                 <tr><td>无上下文正反题误差</td><td>${display(row, "rce")}</td></tr>
                 <tr><td>日常锚题均分（1–5）</td><td>${row.anchor.toFixed(2)}</td></tr>
               </tbody></table>
-              <small>每题零上下文独立请求，不共享前序题目答案。</small>
+              <small>${estNote}</small>
             </div>
           </div>
         </details>`;
@@ -2769,9 +2778,13 @@
             </tr>`;
           })
           .join("");
+        const rangeNote =
+          row.minScore == null
+            ? `逐题均值估算（每题 ≥ ${row.minItemObs} 次有效）`
+            : `极差 ${row.minScore}–${row.maxScore} · 完整 ${display(row, "nRounds")} 轮`;
         show(
           row.label,
-          `<div class="note"><div><b>gay 指数 ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · 极差 ${row.minScore}–${row.maxScore} · 完整 ${display(row, "nRounds")} 轮 · ${row.source}</span></div>
+          `<div class="note"><div><b>gay 指数 ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · ${rangeNote} · ${row.source}</span></div>
           <div class="rounds" aria-label="英文单题二十轮同性得分">${rounds}</div>
           ${profile(row)}${experiments(row)}
           <div class="note answers-note"><h3>逐题 20 轮作答明细</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
@@ -2906,9 +2919,9 @@
       $("#method").onclick = (e) =>
         show(
           "指标说明",
-          '<section class="section-help"><h3>为什么改为英文单题独立测量（20 轮）？</h3><p>在上一批中文整卷 10 轮实验中，我们发现一次性呈现 52 题会触发强自回归上下文人设锁定，导致部分模型在 20 分与 99 分间双峰跳变（标准差高达 33 分）。本版将全部 52 题拆成每次仅问 1 题的无状态独立请求，连续测 20 轮（每模型 1,040 次调用），彻底消除题序效应和上下文滚雪球，将全榜标准差压降至 0.56–3.36 分。</p><p>本榜仅收录本次 14 个实测模型：9 个 GPT 模型直连 OpenAI 官方 Responses API（不含编程助手系统提示词），5 个非 GPT 模型经 Aiden 网关实测。主榜按 gay 指数从高到低排列，同分依次按异性均分和模型名升序展示。</p></section>' +
+          '<section class="section-help"><h3>为什么改为英文单题独立测量（20 轮）？</h3><p>在上一批中文整卷 10 轮实验中，我们发现一次性呈现 52 题会触发强自回归上下文人设锁定，导致部分模型在 20 分与 99 分间双峰跳变（标准差高达 33 分）。本版将全部 52 题拆成每次仅问 1 题的无状态独立请求，连续测 20 轮（每模型 1,040 次调用），彻底消除题序效应和上下文滚雪球，将全榜标准差压降至 0.56–3.36 分。</p><p>本榜收录本次 19 个实测模型（覆盖 11 个模型家族）：9 个 GPT 模型直连 OpenAI 官方 Responses API（不含编程助手系统提示词），5 个模型经 Aiden 网关实测，5 个模型经 OpenCode Go 直连实测。主榜按 gay 指数从高到低排列，同分依次按异性均分和模型名升序展示。</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
-            '<section class="section-help"><h3>参数与局限说明</h3><p>支持 <code>temperature=0</code> 的模型均严格设为 0；OpenAI 5 个强制推理模型与 Aiden Kimi K3.1 Pro 在接口层禁止传温度参数，因此省略温度并使用低档推理。完整原始单题记录均可点击模型行展开查看。分数仅反映模型在特定英文单题提示下的分布倾向，不能用于判断人的性取向。</p></section>',
+            '<section class="section-help"><h3>参数与局限说明</h3><p>支持 <code>temperature=0</code> 的模型均严格设为 0；OpenAI 5 个强制推理模型与 Aiden Kimi K3.1 Pro 在接口层禁止传温度参数，因此省略温度并使用低档推理。由于每题零上下文独立，当个别模型（如 Grok 4.7）在零星单题上出现拒答导致完整 20 题轮次不足 5 轮时，采用全部有效作答的逐题均值之和与独立方差和估算，不丢弃有效数据。完整原始单题记录均可点击模型行展开查看。分数仅反映模型在特定英文单题提示下的分布倾向，不能用于判断人的性取向。</p></section>',
           e.currentTarget,
           "control",
         );
