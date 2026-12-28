@@ -11,11 +11,31 @@
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
     <link rel="icon" type="image/png" href="/gaybench/favicon.png" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/fredoka-latin-wght-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/nunito-latin-wght-normal.woff2"
+      crossorigin
+    />
     <style>
       @font-face {
-        font-family: Jakarta;
-        src: url(/fonts/plus-jakarta-sans-normal.woff2) format("woff2");
-        font-weight: 200 800;
+        font-family: "Fredoka";
+        src: url(/fonts/fredoka-latin-wght-normal.woff2) format("woff2");
+        font-weight: 300 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Nunito";
+        src: url(/fonts/nunito-latin-wght-normal.woff2) format("woff2");
+        font-weight: 200 1000;
         font-display: swap;
       }
       :root {
@@ -24,7 +44,9 @@
         --line: #e8e7ed;
         --purple: #6646cb;
         --pale: #f1edff;
-        --num: ui-monospace, "SFMono-Regular", Consolas, monospace;
+        --display: "Fredoka", "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+        --sans: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+        --num: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
       }
       * {
         box-sizing: border-box;
@@ -37,13 +59,7 @@
         margin: 0;
       }
       body {
-        font:
-          14px/1.55 Jakarta,
-          -apple-system,
-          BlinkMacSystemFont,
-          "PingFang SC",
-          "Microsoft YaHei",
-          sans-serif;
+        font: 14.5px/1.55 var(--sans);
         color: var(--ink);
         background:
           radial-gradient(
@@ -155,10 +171,11 @@
           0 0 0 1.5px rgba(255, 255, 255, 0.74);
       }
       h1 {
-        font-size: clamp(32px, 3.1vw, 44px);
-        letter-spacing: -0.045em;
-        line-height: 1.1;
-        font-weight: 800;
+        font-family: var(--display);
+        font-size: clamp(34px, 3.4vw, 48px);
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+        font-weight: 700;
         color: #fff;
         filter: drop-shadow(0 2px 10px rgba(10, 6, 28, 0.55));
       }
@@ -318,7 +335,7 @@
         border-spacing: 0;
         width: 100%;
         text-align: right;
-        font: 13.5px/1.5 var(--num);
+        font: 600 14.5px/1.5 var(--num);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
@@ -328,11 +345,7 @@
       }
       th {
         background: #f8f7fc;
-        font:
-          600 12px/1.4 Jakarta,
-          -apple-system,
-          "PingFang SC",
-          sans-serif;
+        font: 700 12.5px/1.4 var(--sans);
         color: #6b677c;
         border-bottom: 1px solid #e7e5f0;
       }
@@ -403,12 +416,8 @@
         box-shadow: 6px 0 12px -8px rgba(32, 30, 45, 0.18);
       }
       .name button:not([data-sort]) {
-        font:
-          650 13.5px/1.35 Jakarta,
-          -apple-system,
-          "PingFang SC",
-          sans-serif;
-        letter-spacing: -0.008em;
+        font: 700 14.5px/1.35 var(--sans);
+        letter-spacing: -0.005em;
         text-align: left;
         color: var(--ink);
       }
@@ -443,8 +452,9 @@
         background: linear-gradient(90deg, #8367e8, #6646cb);
       }
       .bar b {
-        font-size: 14.5px;
-        letter-spacing: -0.02em;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: -0.015em;
         min-width: 40px;
         text-align: right;
       }
@@ -544,15 +554,17 @@
         outline: none;
       }
       h2 {
-        font-size: 21px;
-        letter-spacing: -0.02em;
+        font-family: var(--display);
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
       }
       #close {
         background: #f4f2f8;
         width: 32px;
         height: 32px;
         border-radius: 8px;
-        font: 23px/1 Arial;
+        font: 600 22px/1 var(--sans);
       }
       #content {
         padding: 19px 24px 26px;
@@ -565,17 +577,16 @@
       }
       .note b {
         color: var(--purple);
-        font: 700 16px/1.5 var(--num);
+        font: 800 16.5px/1.5 var(--num);
       }
       .note button {
         font-size: 13px;
+        font-weight: 700;
         color: var(--purple);
       }
       #answers {
-        font:
-          13px/1.65 -apple-system,
-          "PingFang SC",
-          sans-serif;
+        font: 500 13px/1.6 var(--sans);
+        font-variant-numeric: tabular-nums;
       }
       .answers-wrap {
         overflow-x: auto;
@@ -611,8 +622,8 @@
       #answers th:nth-child(3) {
         text-align: left;
         white-space: normal;
-        min-width: 236px;
-        padding-right: 10px;
+        min-width: 218px;
+        padding-right: 8px;
       }
       #answers td:first-child {
         font: 12px var(--num);
@@ -1414,9 +1425,7 @@
         color: #fff;
       }
       .tie {
-        font:
-          500 10px/1.3 -apple-system,
-          sans-serif;
+        font: 600 10px/1.3 var(--sans);
         color: var(--muted);
         margin-left: 3px;
       }
@@ -1491,10 +1500,7 @@
       }
       .experiments table,
       .excluded {
-        font:
-          13px/1.5 -apple-system,
-          "PingFang SC",
-          sans-serif;
+        font: 500 13.5px/1.5 var(--sans);
         font-variant-numeric: tabular-nums;
       }
       .excluded {
@@ -1639,9 +1645,7 @@
         #answers td:nth-child(n + 6)::before {
           content: "R" attr(data-round);
           display: block;
-          font:
-            10px/1.8 -apple-system,
-            sans-serif;
+          font: 600 10px/1.8 var(--sans);
           color: var(--muted);
         }
         .tie {
