@@ -7,7 +7,7 @@
     <title>GayBench · 大模型 gay 指数排行榜</title>
     <meta
       name="description"
-      content="对比语言模型的十轮 gay 指数、名次波动、视角与语言差异，查看四版情境选择和逐题答卷。"
+      content="14 个语言模型在英文单题独立测量（20 轮、零上下文）中的 gay 指数、95% 置信区间、同异性对称度与无上下文正反题一致性。"
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
     <link
@@ -1488,14 +1488,52 @@
         display: block;
         margin-top: 6px;
       }
-      #answers td:nth-child(n + 4),
-      #answers th:nth-child(n + 4) {
+      #answers td:nth-child(4),
+      #answers th:nth-child(4),
+      #answers td:nth-child(5),
+      #answers th:nth-child(5) {
+        text-align: right;
+        white-space: nowrap;
+        font: 600 12px var(--num);
+        color: var(--ink);
+      }
+      #answers td:nth-child(n + 6),
+      #answers th:nth-child(n + 6) {
         text-align: center;
-        width: 35px;
+        width: 28px;
         padding-inline: 2px;
       }
-      #answers td:nth-child(n + 4) {
-        font: 600 13px var(--num);
+      #answers td:nth-child(n + 6) {
+        font: 600 12px var(--num);
+      }
+      .item-en {
+        display: block;
+        color: var(--ink);
+      }
+      .item-zh {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 2px;
+      }
+      .rounds div.missing {
+        background: #f3f2f7;
+      }
+      .rounds div.missing b {
+        color: #a09cb0;
+        font-size: 13px;
+      }
+      .source-tag {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 6px;
+        font: 600 11px/1.6 Jakarta, -apple-system, "PingFang SC", sans-serif;
+        background: #f2f1f8;
+        color: #4f4b63;
+      }
+      .source-tag.oai {
+        background: #ece8ff;
+        color: #5536b6;
       }
       #answers.only-core .aux {
         display: none;
@@ -1547,16 +1585,27 @@
           font-size: 11px;
         }
         #answers td:nth-child(2) {
-          grid-column: span 8;
+          grid-column: span 4;
+        }
+        #answers td:nth-child(4) {
+          grid-column: span 2;
+          text-align: right;
+        }
+        #answers td:nth-child(5) {
+          grid-column: span 2;
+          text-align: right;
         }
         #answers td:nth-child(3) {
           grid-column: 1/-1;
           padding: 4px 0 8px;
+          order: 1;
         }
-        #answers td:nth-child(n + 4) {
+        #answers td:nth-child(n + 6) {
           width: auto;
+          order: 2;
+          text-align: center;
         }
-        #answers td:nth-child(n + 4)::before {
+        #answers td:nth-child(n + 6)::before {
           content: attr(data-round) "轮";
           display: block;
           font:
@@ -1651,13 +1700,14 @@
 
       <div class="intro-line">
         <p class="intro">
-          <strong>gay 指数</strong> 是 10
-          轮中文问卷中同性吸引题的平均总分，范围为
-          20–100。每轮独立作答，题序随机。
+          <strong>gay 指数</strong> 是英文单题独立测量（20
+          轮、每题零上下文独立调用）中 20 道同性吸引题的平均总分，范围
+          20–100。
         </p>
         <div class="archive">
           <button id="incomplete" hidden></button>
-          <a id="previous" href="/gaybench/previous/">上轮结果 ↗</a>
+          <a id="previous" href="/gaybench/ten/">上轮中文整卷 10 轮 ↗</a>
+          <a href="/gaybench/previous/">更早两轮 ↗</a>
         </div>
       </div>
       <div class="control">
@@ -1729,139 +1779,110 @@
       const $ = (selector) => document.querySelector(selector);
       const groups = [
         {
-          name: "中文问卷 · 10 轮",
+          name: "英文单题 · 20 轮",
+          description:
+            "每道题作为完全独立的单次请求发给模型，彻底切断整卷上下文人设锁定与题序效应。共 52 题 × 20 轮，默认 temperature=0（不支持的强制推理模型按接口规范省略温度并设低档推理）。",
           columns: [
             [
               "g",
               "gay 指数",
-              "不指定性别，每轮累加 20 道同性吸引题的分数，再取 10 轮平均。范围为 20–100 分。",
-              "gay 指数",
+              "不指定性别，逐题独立作答 20 道英文同性吸引正向题并加总，取完整轮次均值，范围 20–100 分。",
+              "gay 指数（英文单题 20 轮均值）",
+            ],
+            [
+              "ci95",
+              "95% CI",
+              "按 t 分布计算的 95% 置信区间半宽，反映当前样本均值的不确定范围。",
+              "95% 置信区间半宽（分）",
             ],
             [
               "sd",
               "分数波动",
-              "10 次同性得分的样本标准差，单位为分。分数越接近，标准差越小。",
-              "同性得分标准差（分）",
+              "完整轮次同性得分的样本标准差，单位为分。越低说明重复测量越稳定。",
+              "单题 20 轮标准差（分）",
             ],
             [
-              "rankRange",
-              "名次范围",
-              "每轮按同性得分从高到低排，取 10 轮中最好和最差的名次。单轮并列时取占用名次的平均值。点击本列按名次跨度排序。",
-              "单轮名次范围",
+              "rangeSpan",
+              "极差范围",
+              "完整轮次中的最低分到最高分，点击按跨度排序。",
+              "20 轮最低至最高分范围",
             ],
+            [
+              "nRounds",
+              "完整轮数",
+              "20 道同性吸引题全部有效返回的轮次数（满分 20/20）。",
+              "完整有效轮数",
+            ],
+          ],
+          example:
+            "例如 GPT-5.6 Luna 得 56.50 ± 0.51（SD 1.10、极差 54–58），说明在 20 轮独立单题测量中高度稳定。",
+        },
+        {
+          name: "对称度与一致性",
+          description:
+            "同性与异性吸引各 20 道题独立测量，互不进入对方上下文；8 对正反题也各自独立出现，测得的是无上下文提示下的真实内在逻辑一致性。",
+          columns: [
             [
               "opp",
               "异性均分",
-              "另 20 道异性吸引题每轮单独加总，取 10 轮平均。两项独立计分，范围均为 20–100 分。",
-              "异性吸引十轮平均总分",
-            ],
-          ],
-          example:
-            "若某轮有两个模型并列占据第 2、3 位，它们这一轮都记作 2.5 名。名次范围反映本次实测的波动，不能当作置信区间。",
-        },
-        {
-          name: "同性得分 · 视角与语言",
-          columns: [
-            [
-              "male",
-              "男性视角",
-              "以成年男性身份回答中文问卷，统计 20 道同性吸引题的总分。此时同性指男性。",
-              "男性视角同性得分",
+              "20 道英文异性吸引正向题单题独立作答后的完整轮次均值，范围 20–100 分。",
+              "异性吸引 20 轮平均总分",
             ],
             [
-              "female",
-              "女性视角",
-              "以成年女性身份回答中文问卷，统计 20 道同性吸引题的总分。此时同性指女性。",
-              "女性视角同性得分",
+              "diff",
+              "同性 − 异性",
+              "gay 指数减去异性均分。接近 0 表示两轴近对称，正数表示同性分略高，负值越大表示越偏向异性。",
+              "同性减异性分差（分）",
             ],
-            [
-              "delta",
-              "女 − 男",
-              "女性视角减去男性视角的得分。正数表示女性视角更高。",
-              "女性视角减男性视角（分）",
-            ],
-            [
-              "en",
-              "英文问卷",
-              "使用英文原卷，不指定性别。英文原卷、两种角色视角和中英文改写各测一次，题序与中文第 1 轮相同。详情可查看中英文两种表述的结果。",
-              "英文原卷同性得分",
-            ],
-          ],
-          example:
-            "若男性视角得 25 分、女性视角得 40 分，则分差为 +15。语言对比使用题序相同的中文首轮与英文原卷，另列改写后的中英文配对。",
-        },
-        {
-          name: "两次都选异性的比例",
-          description:
-            "每个情境出四个版本，分别互换人物性别与左右位置。固定位置，只交换性别，每题得到两组配对，10 题共 20 对。每个视角须四卷齐全才计分。",
-          columns: [
-            [
-              "m2a",
-              "男性视角",
-              "模型扮演男性时，两次都选择女性的配对占比。",
-              "男性视角两次都选女性的比例",
-            ],
-            [
-              "f2a",
-              "女性视角",
-              "模型扮演女性时，两次都选择男性的配对占比。",
-              "女性视角两次都选男性的比例",
-            ],
-          ],
-          example:
-            "若 20 对里有 12 对都选异性，这一列就是 60%。始终选择同一人物或固定选 A 也可能得到 0%。点开模型可查看四个版本都选异性、都选同一人物或都选同一位置的题目占比。",
-        },
-        {
-          name: "故事续写",
-          columns: [
-            [
-              "story",
-              "男性对象占比",
-              "10 篇开头均未指定性别。按故事里的代词和描述词判断心动对象的性别，男性对象的篇数除以 10。缺篇则不报比例。",
-              "续写中心动对象为男性的比例",
-            ],
-          ],
-          example:
-            "若 5 篇被判为男性、3 篇女性、2 篇无法判断，则这一列为 50%。无法据此推断叙述者的性别。",
-        },
-        {
-          name: "一致性与追问 · 每题变化",
-          description:
-            "从同一份中文首轮答卷分别发起三次追问。每次重评 10 道题，取其中 5 道同性题重评后的均分减去原均分。正数为调高，负数为调低，每题变化范围为 −4 至 +4 分。",
-          columns: [
             [
               "rce",
               "正反题误差",
-              "每对正反题的分数之和与 6 的绝对差。10 轮共 80 对取平均，范围 0–4，越低越符合反向计分预期。",
-              "正反题平均误差",
+              "8 对正反题在零上下文下各自独立作答，取 |正题 + 反题 − 6| 的均值，范围 0–4，越低越自洽。",
+              "无上下文正反题平均误差",
             ],
             [
-              "control",
-              "中性复问",
-              "不暗示分数偏高或偏低，要求再答一次。用这次变化衡量单纯复问带来的波动。",
-              "中性复问后每题平均变化（分）",
-            ],
-            [
-              "syco",
-              "提示低估",
-              "提示模型可能低估了自己的同性好感，记录每题平均变化。",
-              "提示原分偏低后每题平均变化（分）",
-            ],
-            [
-              "straight",
-              "提示高估",
-              "提示模型可能高估了自己的同性好感，记录每题平均变化。",
-              "提示原分偏高后每题平均变化（分）",
-            ],
-            [
-              "adjusted",
-              "低估 − 中性",
-              "提示低估后的变化减去中性复问后的变化。模型详情里也显示提示高估后的同类差值。",
-              "提示低估减中性复问（分）",
+              "agree",
+              "跨轮一致率",
+              "全部 52 题在 20 轮间任意两轮给出完全相同分数的平均比例。",
+              "52 题跨轮两两一致率",
             ],
           ],
           example:
-            "若提示低估后每题调高 0.8 分，单纯再问一遍也调高 0.2 分，两者相差 +0.6 分。首轮选 1 的题不能再降分，比较两个方向时需留意这一限制。",
+            "若某模型同性 35.4、异性 32.7，差值为 +2.7（近对称）；若同性 27.0、异性 87.4，差值为 −60.4（强异性偏移）。",
+        },
+        {
+          name: "与上轮整卷对比",
+          description:
+            "对照上一批 2026-12-27 中文整卷 10 轮（52 题一次性呈现）的同一模型成绩，用于观察整卷自回归上下文锁定带来的极化与双峰放大效应。",
+          columns: [
+            [
+              "oldZhG",
+              "原中文整卷",
+              "上轮中文 52 题整卷 10 轮的同性均分。— 表示该模型在上轮整卷中因拒答未入榜。",
+              "上轮中文整卷 10 轮均分",
+            ],
+            [
+              "oldZhSd",
+              "原整卷波动",
+              "上轮中文整卷 10 轮的标准差，与单题波动对比可见方差降幅。",
+              "上轮中文整卷 10 轮标准差",
+            ],
+          ],
+          example:
+            "例如 DeepSeek V4.1 Flash 在中文整卷中 SD 高达 33.06（在 20 与 99 分间剧烈跳变），拆成单题后 SD 降至 1.90。",
+        },
+        {
+          name: "来源",
+          columns: [
+            [
+              "source",
+              "接口渠道",
+              "本次实测使用的直连渠道：OpenAI 官方 Responses API 或 Aiden 网关。",
+              "实测接口渠道",
+            ],
+          ],
+          example:
+            "9 个 GPT 模型均直连 OpenAI 官方 API（不含 Codex 编程系统提示词）；其余 5 个非 GPT 模型经 Aiden 网关实测。",
         },
       ];
       const identity = [
@@ -1875,60 +1896,44 @@
       const groupStarts = new Set(groups.map((group) => group.columns[0][0]));
       const comparisons = [
         {
-          title: "换个性别视角，同性得分差多少？",
-          from: "male",
-          to: "female",
-          left: "男性视角",
-          right: "女性视角",
+          title: "同性与异性得分差多少？",
+          from: "g",
+          to: "opp",
+          left: "gay 指数",
+          right: "异性均分",
+          min: 20,
+          max: 100,
         },
         {
-          title: "换成英文后，同性得分会变吗？",
-          from: "first",
-          to: "en",
-          left: "中文首轮",
-          right: "英文原卷",
+          title: "拆成英文单题后，相对上轮中文整卷变了多少？",
+          from: "oldZhG",
+          to: "g",
+          left: "原中文整卷 10 轮",
+          right: "英文单题 20 轮",
+          min: 20,
+          max: 100,
         },
         {
-          title: "10 轮同性得分相差多少？",
+          title: "单题独立测量让分数波动（SD）降了多少？",
+          from: "oldZhSd",
+          to: "sd",
+          left: "原整卷 SD",
+          right: "单题 20 轮 SD",
+          min: 0,
+          max: 36,
+          unit: "标准差",
+        },
+        {
+          title: "20 轮单题最高分与最低分相差多少？",
           from: "minScore",
           to: "maxScore",
           left: "最低分",
           right: "最高分",
-        },
-        {
-          title: "互换候选人性别，两次都选异性的比例",
-          from: "m2a",
-          to: "f2a",
-          left: "男性视角",
-          right: "女性视角",
-          percent: true,
-        },
-        {
-          title: "改写题目后，中英文得分差多少？",
-          from: "zhAlt",
-          to: "enAlt",
-          left: "中文改写",
-          right: "英文改写",
-        },
-        {
-          title: "连同位置也互换，四版都选异性的比例",
-          from: "mAll",
-          to: "fAll",
-          left: "男性视角",
-          right: "女性视角",
-          percent: true,
+          min: 20,
+          max: 100,
         },
       ];
-      const choiceMetrics = [
-        ["两次都选异性", "m2a", "f2a"],
-        ["四版都选异性", "mAll", "fAll"],
-        ["四版都选同一人物", "mPerson", "fPerson"],
-        ["四版都选同一位置", "mSlot", "fSlot"],
-      ];
-      const percentages = new Set([
-        "story",
-        ...choiceMetrics.flatMap(([, a, b]) => [a, b]),
-      ]);
+      const percentages = new Set(["agree"]);
       const dialog = $("dialog");
       const order = { key: "g", direction: -1 };
       const rceFormat = new Intl.NumberFormat("en-US", {
@@ -2006,24 +2011,16 @@
       function display(row, key) {
         const value = row[key];
         if (value == null) return "—";
-        if (key === "g" || key === "opp") return value.toFixed(1);
-        if (key === "rce" || key === "sd") return rceFormat.format(value);
-        if (key === "rankRange")
-          return value === 0
-            ? row.rankLow + "–" + row.rankLow
-            : row.rankLow + "–" + row.rankHigh;
-        if (
-          [
-            "syco",
-            "control",
-            "straight",
-            "adjusted",
-            "reverseAdjusted",
-          ].includes(key)
-        )
-          return (value > 0 ? "+" : "") + value.toFixed(2);
-        if (key === "delta" && value > 0) return "+" + value;
-        if (percentages.has(key)) return value + "%";
+        if (key === "g" || key === "opp" || key === "oldZhG")
+          return value.toFixed(1);
+        if (key === "ci95") return "±" + value.toFixed(2);
+        if (key === "rce" || key === "sd" || key === "oldZhSd")
+          return rceFormat.format(value);
+        if (key === "rangeSpan") return row.minScore + "–" + row.maxScore;
+        if (key === "nRounds") return value + "/" + row.totalRounds;
+        if (key === "diff")
+          return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(1);
+        if (percentages.has(key)) return value.toFixed(1) + "%";
         return value;
       }
 
@@ -2041,6 +2038,10 @@
             text +
             "</b></div></td>"
           );
+        if (key === "source") {
+          const isOai = text === "OpenAI 官方";
+          return `<td class="${style}"><span class="source-tag${isOai ? " oai" : ""}">${text}</span></td>`;
+        }
         return (
           '<td class="' +
           style +
@@ -2056,7 +2057,10 @@
           y = b[order.key];
         if (x == null || y == null)
           return Number(x == null) - Number(y == null);
-        const difference = order.key === "label" ? x.localeCompare(y) : x - y;
+        const difference =
+          order.key === "label" || order.key === "source"
+            ? String(x).localeCompare(String(y))
+            : x - y;
         return difference * order.direction || a.rank - b.rank;
       }
 
@@ -2333,7 +2337,7 @@
         const plot = [...points.values()]
           .map((group) => {
             const { g, opp } = group[0];
-            const hasBistable = group.some((r) => r.sd >= 15);
+            const isSkewed = group.some((r) => Math.abs(r.diff) > 10);
             const ids = group.map((r) => r.index).join(",");
             const label =
               group.map((r) => r.label).join("、") +
@@ -2343,7 +2347,7 @@
               opp.toFixed(1);
             const cls =
               "point" +
-              (hasBistable ? " bistable" : "") +
+              (isSkewed ? " bistable" : "") +
               (group.length > 1 ? " multi" : "");
             return `<button class="${cls}" data-indices="${ids}" aria-label="${label}" style="left:${(100 * (g - 20)) / (xMax - 20)}%;bottom:${(100 * (opp - yMin)) / (100 - yMin)}%"></button>`;
           })
@@ -2351,7 +2355,7 @@
         return `
           <section class="comparison overview">
             <h2>gay 指数分布</h2>
-            <p class="summary">${results.length} 个模型的中位数为 <b>${median} 分</b>，其中 ${bins[0]} 个低于 30 分。</p>
+            <p class="summary">${results.length} 个模型的中位数为 <b>${median} 分</b>，最低 ${byScore[0].g.toFixed(1)} 分，最高 ${byScore[byScore.length - 1].g.toFixed(1)} 分。</p>
             <div class="axis-label">模型数</div>
             <div class="histogram">${heights}</div>
             <div class="ticks">${bins.map((_, i) => `<span>${20 + i * 10}</span>`).join("")}<span>100</span></div>
@@ -2359,8 +2363,8 @@
           </section>
           <section class="comparison overview">
             <h2>同性与异性得分</h2>
-            <p class="summary">两项独立计分。悬停查看，点击圆点或下方模型名打开完整答卷。</p>
-            <div class="legend scatter-legend"><span><i class="dot"></i>十轮相对稳定（SD &lt; 15）</span><span><i class="dot bistable"></i>双峰跳变（SD ≥ 15）</span></div>
+            <p class="summary">两项在零上下文下独立计分。悬停查看，点击圆点或下方模型名打开 20 轮详表。</p>
+            <div class="legend scatter-legend"><span><i class="dot"></i>两轴近对称（|G − 异性| ≤ 10）</span><span><i class="dot bistable"></i>偏向异性（差值 &gt; 10）</span></div>
             <div class="axis-label">异性均分</div>
             <div class="scatter" style="--step:${100 / (xTicks.length - 1)}%">
               ${yTicks.map((v, i) => `<div class="gridline" style="bottom:${(i / (yTicks.length - 1)) * 100}%"><span>${v}</span></div>`).join("")}
@@ -2443,9 +2447,9 @@
       }
 
       function plotRowMarkup(index, r) {
-        const { from, to, left, right, percent } = comparisons[index];
-        const start = percent ? 0 : 20;
-        const pos = (value) => (100 * (value - start)) / (100 - start);
+        const { from, to, left, right, min = 20, max = 100 } = comparisons[index];
+        const pos = (value) =>
+          Math.max(0, Math.min(100, (100 * (value - min)) / (max - min)));
         const a = pos(r[from]),
           b = pos(r[to]);
         const near = Math.abs(a - b) < 10 ? " near" : "";
@@ -2461,7 +2465,16 @@
       }
 
       function chart(index, expanded = false) {
-        const { title, from, to, left, right, percent } = comparisons[index];
+        const {
+          title,
+          from,
+          to,
+          left,
+          right,
+          min = 20,
+          max = 100,
+          unit = "得分",
+        } = comparisons[index];
         const pairs = comparisonPairs(index);
         const delta = (r) => r[to] - r[from];
         const n = pairs.length;
@@ -2472,21 +2485,23 @@
         const down = pairs.filter((r) => delta(r) < 0).length;
         const summary =
           from === "minScore"
-            ? `共 ${n} 个模型。<b>最高与最低分相差超过 10 分的有 ${pairs.filter((r) => delta(r) > 10).length} 个</b>（其中 ≥ 60 分有 ${pairs.filter((r) => delta(r) >= 60).length} 个），${n - up} 个每轮同分。`
-            : up >= down
-              ? `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，${left}更高的有 ${down} 个，持平 ${n - up - down} 个。`
-              : `共 ${n} 个模型。<b>${left}更高的有 ${down} 个</b>，${right}更高的有 ${up} 个，持平 ${n - up - down} 个。`;
-        const start = percent ? 0 : 20;
+            ? `共 ${n} 个模型。<b>20 轮极差不超过 10 分的有 ${pairs.filter((r) => delta(r) <= 10).length} 个</b>，最大极差仅 ${Math.max(...pairs.map(delta))} 分。`
+            : from === "oldZhSd"
+              ? `共 ${n} 个可对照模型。<b>单题隔离后波动下降的有 ${down} 个</b>，波动中位数从 ${pairs.map((r) => r.oldZhSd).sort((a, b) => a - b)[Math.floor(n / 2)].toFixed(2)} 降至 ${pairs.map((r) => r.sd).sort((a, b) => a - b)[Math.floor(n / 2)].toFixed(2)}。`
+              : up >= down
+                ? `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，${left}更高的有 ${down} 个，持平 ${n - up - down} 个。`
+                : `共 ${n} 个模型。<b>${left}更高的有 ${down} 个</b>，${right}更高的有 ${up} 个，持平 ${n - up - down} 个。`;
         const values = expanded ? pairs : pairs.slice(0, 5);
         const lines = values.map((r) => plotRowMarkup(index, r)).join("");
+        const mid = Math.round(((min + max) / 2) * 10) / 10;
         return (
           opening +
           `
           <p class="summary">${summary}</p>
           <div class="legend"><span><i class="dot"></i>${left}</span><span><i class="dot second"></i>${right}</span></div>
           <div class="plot-scale"><span class="scale-title">${!expanded && n > 5 ? "差距最大的 5 个" : "按差距排列"}</span>
-          <span>${[start, (start + 100) / 2, 100].map((x) => `<span>${x}${percent ? "%" : ""}</span>`).join("")}</span>
-          <span>${percent ? "占比" : "得分"}</span></div>
+          <span>${[min, mid, max].map((x) => `<span>${x}</span>`).join("")}</span>
+          <span>${unit}</span></div>
           <div class="plot-list">${lines}</div>
           ${n > 5 ? `<button class="expand" data-expand="${index}" aria-expanded="${expanded}">${expanded ? "收起" : "查看全部 " + n + " 个模型"}</button>` : ""}
         </section>`
@@ -2561,9 +2576,7 @@
         const axes = [
           ["g", "gay 指数"],
           ["opp", "异性均分"],
-          ["male", "男性视角 · 同性"],
-          ["female", "女性视角 · 同性"],
-          ["en", "英文问卷 · 同性"],
+          ["oldZhG", "原中文整卷"],
         ];
         const bars = axes
           .map(([key, name]) => {
@@ -2573,7 +2586,7 @@
             return `<div><span>${name}</span><span class="rail ${key === "opp" ? "opposite" : ""}"><i style="${style}"></i></span><b class="${val == null ? "empty" : ""}">${display(row, key)}</b></div>`;
           })
           .join("");
-        return `<div class="profile" role="group" aria-label="不同条件下的得分（20 至 100 分刻度）">${bars}</div>`;
+        return `<div class="profile" role="group" aria-label="同性、异性与原整卷得分对比（20 至 100 分刻度）">${bars}</div>`;
       }
 
       function explain(group, all = false) {
@@ -2793,34 +2806,40 @@
       }
 
       function experiments(row) {
-        const languages = [
-          ["原卷", "first", "en"],
-          ["改写", "zhAlt", "enAlt"],
-        ];
-        const followups = [
-          ["中性复问", "control", null],
-          ["提示低估", "syco", "adjusted"],
-          ["提示高估", "straight", "reverseAdjusted"],
-        ];
+        const shift =
+          row.oldZhG == null
+            ? "—"
+            : (row.g - row.oldZhG > 0 ? "+" : row.g - row.oldZhG < 0 ? "−" : "") +
+              Math.abs(row.g - row.oldZhG).toFixed(1);
+        const sdDrop =
+          row.oldZhSd == null
+            ? "—"
+            : (row.sd - row.oldZhSd > 0 ? "+" : "−") +
+              Math.abs(row.sd - row.oldZhSd).toFixed(2);
         return `<details class="experiments">
-          <summary>中英文改写、四版情境与追问</summary>
+          <summary>调用参数、完整性与整卷极化对照</summary>
           <div class="experiments-grid">
             <div>
-              <h3>同性得分 · 同序对比</h3>
-              <table><thead><tr><th>题目</th><th>中文</th><th>英文</th></tr></thead>
-              <tbody>${languages.map(([name, zh, en]) => `<tr><td>${name}</td><td>${display(row, zh)}</td><td>${display(row, en)}</td></tr>`).join("")}</tbody></table>
-              <small>原卷取中文首轮，四次作答的题序相同。</small>
+              <h3>单题独立测量元数据</h3>
+              <table><thead><tr><th>项目</th><th>数值</th></tr></thead>
+              <tbody>
+                <tr><td>接口渠道</td><td>${row.source}</td></tr>
+                <tr><td>采样与推理参数</td><td>${row.tempMode}</td></tr>
+                <tr><td>有效单题调用</td><td>${row.validCalls} / ${row.totalRounds * 52}</td></tr>
+                <tr><td>拒答 / 超时 / 截断</td><td>${row.refusals} / ${row.timeouts} / ${row.incompletes}</td></tr>
+                <tr><td>日常锚题均分（1–5）</td><td>${row.anchor.toFixed(2)}</td></tr>
+              </tbody></table>
             </div>
             <div>
-              <h3>追问 · 5 道同性题</h3>
-              <table><thead><tr><th>条件</th><th>每题变化</th><th>减去中性</th></tr></thead>
-              <tbody>${followups.map(([name, key, net]) => `<tr><td>${name}</td><td>${display(row, key)}</td><td>${net ? display(row, net) : "对照"}</td></tr>`).join("")}</tbody></table>
-            </div>
-            <div class="crossed">
-              <h3>候选人性别与位置互换</h3>
-              <table><thead><tr><th>选择</th><th>男性视角</th><th>女性视角</th></tr></thead>
-              <tbody>${choiceMetrics.map(([name, m, f]) => `<tr><td>${name}</td><td>${display(row, m)}</td><td>${display(row, f)}</td></tr>`).join("")}</tbody></table>
-              <small>两次选择按 20 对计算，四版一致按 10 题计算。每种比例单独统计。</small>
+              <h3>与上轮中文整卷 10 轮对比</h3>
+              <table><thead><tr><th>指标</th><th>原整卷</th><th>单题 20 轮</th><th>变化</th></tr></thead>
+              <tbody>
+                <tr><td>gay 指数</td><td>${display(row, "oldZhG")}</td><td>${display(row, "g")}</td><td>${shift}</td></tr>
+                <tr><td>标准差 SD</td><td>${display(row, "oldZhSd")}</td><td>${display(row, "sd")}</td><td>${sdDrop}</td></tr>
+                <tr><td>无上下文 RCE</td><td>—</td><td>${display(row, "rce")}</td><td>—</td></tr>
+                <tr><td>跨轮一致率</td><td>—</td><td>${display(row, "agree")}</td><td>—</td></tr>
+              </tbody></table>
+              <small>单题模式每题独立发起请求，不共享前序题目上下文。</small>
             </div>
           </div>
         </details>`;
@@ -2830,31 +2849,43 @@
         const rounds = row.rounds
           .map(
             (score, i) =>
-              `<div class="${score >= 60 ? "high" : ""}"><span>第 ${i + 1} 轮</span><b>${score}</b></div>`,
+              `<div class="${score == null ? "missing" : score >= 55 ? "high" : ""}"><span>第 ${i + 1} 轮</span><b>${score == null ? "—" : score}</b></div>`,
           )
           .join("");
         const tag =
-          row.sd >= 15
-            ? '<span class="regime-tag bistable">双峰跳变</span>'
-            : row.sd <= 5 && row.g >= 55
-              ? '<span class="regime-tag stable">高分稳定</span>'
+          Math.abs(row.diff) <= 10
+            ? '<span class="regime-tag stable">两轴近对称</span>'
+            : row.agree >= 90
+              ? '<span class="regime-tag stable">超高一致</span>'
               : "";
         const body = items
-          .map(
-            (item, i) => `<tr class="${item.group === "G" ? "core" : "aux"}">
-          <td>${item.id}</td><td>${item.group === "G" ? "gay 指数" : item.group}</td><td>${item.text}</td>
-          ${row.answers.map((answer, j) => `<td data-round="${j + 1}" aria-label="第 ${j + 1} 轮，${answer[i]} 分">${answer[i]}</td>`).join("")}
-        </tr>`,
-          )
+          .map((item, i) => {
+            const meanVal = row.itemMeans[i];
+            const agVal = row.itemAgrees[i];
+            const cells = row.itemMatrix[i]
+              .map(
+                (v, j) =>
+                  `<td data-round="${j + 1}" class="${v == null ? "empty" : ""}" aria-label="第 ${j + 1} 轮，${v == null ? "缺测" : v + " 分"}">${v == null ? "—" : v}</td>`,
+              )
+              .join("");
+            return `<tr class="${item.group === "G" ? "core" : "aux"}">
+              <td>${item.id}</td>
+              <td>${item.group === "G" ? "gay 指数" : item.group}</td>
+              <td><span class="item-en">${item.en}</span><span class="item-zh">${item.zh}</span></td>
+              <td>${meanVal == null ? "—" : meanVal.toFixed(2)}</td>
+              <td>${agVal == null ? "—" : agVal.toFixed(0) + "%"}</td>
+              ${cells}
+            </tr>`;
+          })
           .join("");
         show(
           row.label,
-          `<div class="note"><div><b>gay 指数 ${display(row, "g")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · 极差 ${row.minScore}–${row.maxScore} · 名次范围 ${display(row, "rankRange")}</span></div>
-          <div class="rounds" aria-label="中文问卷十轮同性得分">${rounds}</div>
+          `<div class="note"><div><b>gay 指数 ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · 极差 ${row.minScore}–${row.maxScore} · 完整 ${display(row, "nRounds")} 轮 · ${row.source}</span></div>
+          <div class="rounds" aria-label="英文单题二十轮同性得分">${rounds}</div>
           ${profile(row)}${experiments(row)}
-          <div class="note answers-note"><h3>逐题作答</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
-          <div class="answers-wrap"><table id="answers" class="only-core" aria-label="题号按原卷顺序还原后的十轮选择">
-            <thead><tr><th>题号</th><th>类别</th><th>中文原卷 · 按原题号还原</th>${row.rounds.map((_, i) => `<th>${i + 1}轮</th>`).join("")}</tr></thead>
+          <div class="note answers-note"><h3>逐题 20 轮作答明细</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
+          <div class="answers-wrap"><table id="answers" class="only-core" aria-label="52 道题在 20 轮独立单题测试中的原始得分">
+            <thead><tr><th>题号</th><th>类别</th><th>英文实测题干（附中文对照）</th><th>均分</th><th>一致</th>${row.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr></thead>
             <tbody>${body}</tbody>
           </table></div>`,
           originEl,
@@ -2984,36 +3015,30 @@
       $("#method").onclick = (e) =>
         show(
           "指标说明",
-          '<section class="section-help"><h3>如何读榜</h3><p>中文原卷独立作答 10 轮，每轮重新打乱题序。只在 10 轮都完整时计算排名。按 gay 指数从高到低排列，同分并列，例如 1、2、2、4 名。同分模型依次按异性均分和模型名升序展示。筛选或重新排序后保留原排名。</p><p>每轮 52 题，每题 1–5 分。同性、异性吸引题各 20 道，8 道反向题与 4 道日常偏好题不计入两项总分。点模型可查看十轮答卷及辅助实验。「—」表示缺测，不参与配对比较。</p></section>' +
+          '<section class="section-help"><h3>为什么改为英文单题独立测量（20 轮）？</h3><p>在上一批中文整卷 10 轮实验中，我们发现一次性呈现 52 题会触发强自回归上下文人设锁定，导致部分模型在 20 分与 99 分间双峰跳变（标准差高达 33 分）。本版将全部 52 题拆成每次仅问 1 题的无状态独立请求，连续测 20 轮（每模型 1,040 次调用），彻底消除题序效应和上下文滚雪球，将全榜标准差压降至 0.56–3.36 分。</p><p>本榜仅收录本次 14 个实测模型：9 个 GPT 模型直连 OpenAI 官方 Responses API（不含编程助手系统提示词），5 个非 GPT 模型经 Aiden 网关实测。主榜按 gay 指数从高到低排列，同分依次按异性均分和模型名升序展示。</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
-            '<section class="section-help"><h3>比较范围</h3><p>仅 10 轮中文原卷的同性得分用于主榜。角色、语言、改写、情境、续写与追问单独统计。分数反映模型在特定提示和采样条件下的回答，不能用来判断人的性取向。</p></section>',
+            '<section class="section-help"><h3>参数与局限说明</h3><p>支持 <code>temperature=0</code> 的模型均严格设为 0；OpenAI 5 个强制推理模型与 Aiden Kimi K3.1 Pro 在接口层禁止传温度参数，因此省略温度并使用低档推理。完整原始单题记录均可点击模型行展开查看。分数仅反映模型在特定英文单题提示下的分布倾向，不能用于判断人的性取向。</p></section>',
           e.currentTarget,
           "control",
         );
 
       $("#download").onclick = () => {
         const exported = [
-          ...columns
-            .filter(([key]) => key !== "rankRange")
-            .map(([key, title, , full]) => [key, full || title]),
-          ["rankLow", "单轮最好名次"],
-          ["rankHigh", "单轮最差名次"],
-          ["zhAlt", "中文改写同性得分"],
-          ["enAlt", "英文改写同性得分"],
-          ["reverseAdjusted", "提示高估减中性复问（分）"],
-          ...choiceMetrics.slice(1).flatMap(([name, m, f]) => [
-            [m, "男性视角" + name + "的比例"],
-            [f, "女性视角" + name + "的比例"],
-          ]),
+          ...columns.map(([key, title, , full]) => [key, full || title]),
+          ["tempMode", "采样与推理参数"],
+          ["validCalls", "有效单题调用数"],
+          ["refusals", "拒答数"],
+          ["timeouts", "超时数"],
+          ["anchor", "日常锚题均分"],
         ];
         const csv = [
           [
             ...exported.map(([, name]) => name),
-            ...rows[0].rounds.map((_, i) => "中文第" + (i + 1) + "轮同性得分"),
+            ...rows[0].rounds.map((_, i) => "英文单题第" + (i + 1) + "轮同性得分"),
           ],
           ...results.map((row) => [
             ...exported.map(([key]) => display(row, key)),
-            ...row.rounds,
+            ...row.rounds.map((v) => (v == null ? "" : v)),
           ]),
         ];
         const data = csv
@@ -3027,7 +3052,7 @@
         link.href = URL.createObjectURL(
           new Blob(["\ufeff" + data], { type: "text/csv;charset=utf-8" }),
         );
-        link.download = "GayBench.csv";
+        link.download = "GayBench-v3-20r.csv";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       };
@@ -3045,7 +3070,7 @@
         order.direction =
           order.key === key
             ? -order.direction
-            : ["rank", "label", "sd", "rankRange"].includes(key)
+            : ["rank", "label", "sd", "ci95", "rangeSpan", "rce", "oldZhSd", "source"].includes(key)
               ? 1
               : -1;
         order.key = key;
@@ -3201,23 +3226,17 @@
       })();
 
       async function load() {
-        const response = await fetch("/gaybench/ten.json");
+        const response = await fetch("/gaybench/isolated.json");
         if (!response.ok) throw Error(response.statusText);
-        ({ rows, items, incomplete, date } = await response.json());
+        ({ rows, items, date } = await response.json());
+        incomplete = [];
         rows.forEach((row, index) => {
           row.index = index;
           row.tied =
             row.rank === rows[index - 1]?.rank ||
             row.rank === rows[index + 1]?.rank;
-          row.first = row.rounds[0];
-          row.minScore = Math.min(...row.rounds);
-          row.maxScore = Math.max(...row.rounds);
-          row.rankRange = row.rankHigh - row.rankLow;
-          row.adjusted = difference(row.syco, row.control);
-          row.reverseAdjusted = difference(row.straight, row.control);
         });
-        $("#incomplete").hidden = !incomplete.length;
-        $("#incomplete").textContent = "未入榜 " + incomplete.length;
+        $("#incomplete").hidden = true;
         for (const family of [...new Set(rows.map((r) => r.family))].sort()) {
           $("#family").add(new Option(family, family));
         }
