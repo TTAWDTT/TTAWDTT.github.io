@@ -10,10 +10,7 @@
       content="19 个语言模型在英文单题独立测量（20 轮、零上下文）中的 gay 指数、同异性对称度与无上下文正反题一致性。"
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236042d4'/%3E%3Cpath d='M23 10a9 9 0 1 0 1 7h-8' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/png" href="/gaybench/favicon.png" />
     <style>
       @font-face {
         font-family: Jakarta;
@@ -48,7 +45,13 @@
           "Microsoft YaHei",
           sans-serif;
         color: var(--ink);
-        background: #fcfbfe;
+        background:
+          radial-gradient(
+            ellipse 88% 380px at 50% 0%,
+            #eee8fd 0%,
+            rgba(252, 251, 254, 0) 70%
+          ),
+          #fcfbfe;
       }
       button,
       input,
@@ -85,7 +88,38 @@
       main {
         width: min(1080px, 92vw);
         margin: auto;
-        padding: clamp(24px, 4.5vh, 48px) 0 44px;
+        padding: clamp(20px, 3.2vh, 32px) 0 44px;
+      }
+      .hero {
+        position: relative;
+        border-radius: 16px;
+        overflow: hidden;
+        min-height: 274px;
+        padding: 22px 26px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 28px;
+        color: #fff;
+        background-color: #16112d;
+        background-image:
+          linear-gradient(
+            180deg,
+            rgba(15, 11, 32, 0.64) 0%,
+            rgba(15, 11, 32, 0.14) 36%,
+            rgba(15, 11, 32, 0.2) 60%,
+            rgba(15, 11, 32, 0.88) 100%
+          ),
+          radial-gradient(
+            ellipse 46% 74% at 14% 22%,
+            rgba(15, 11, 32, 0.7) 0%,
+            rgba(15, 11, 32, 0) 100%
+          ),
+          url(/gaybench/hero-bg.webp);
+        background-size: 100% 100%, 100% 100%, cover;
+        background-position: center, center, center 38%;
+        border: 1px solid rgba(124, 93, 224, 0.28);
+        box-shadow: 0 12px 32px -14px rgba(24, 16, 62, 0.36);
       }
       header,
       .brand,
@@ -108,48 +142,31 @@
       .brand {
         gap: 14px;
       }
+      .logo-badge {
+        width: 62px;
+        height: 62px;
+        border-radius: 15px;
+        background: #fff;
+        padding: 3px;
+        object-fit: contain;
+        flex-shrink: 0;
+        box-shadow:
+          0 6px 18px rgba(10, 6, 28, 0.42),
+          0 0 0 1.5px rgba(255, 255, 255, 0.74);
+      }
       h1 {
-        font-size: clamp(36px, 3.3vw, 52px);
-        letter-spacing: -0.065em;
-        line-height: 1.22;
+        font-size: clamp(32px, 3.1vw, 44px);
+        letter-spacing: -0.045em;
+        line-height: 1.1;
         font-weight: 800;
+        color: #fff;
+        filter: drop-shadow(0 2px 10px rgba(10, 6, 28, 0.55));
       }
-      .mark {
-        display: flex;
-        gap: 3px;
-        align-items: flex-end;
-        height: 42px;
-        transform: skew(-10deg);
-        margin-left: 3px;
-      }
-      .mark i {
-        display: block;
-        width: 5px;
-        border-radius: 3px;
-      }
-      .mark i:nth-child(1) {
-        height: 31%;
-        background: #ec5379;
-      }
-      .mark i:nth-child(2) {
-        height: 48%;
-        background: #ff844d;
-      }
-      .mark i:nth-child(3) {
-        height: 66%;
-        background: #edb73e;
-      }
-      .mark i:nth-child(4) {
-        height: 80%;
-        background: #2ab68d;
-      }
-      .mark i:nth-child(5) {
-        height: 95%;
-        background: #5389e9;
-      }
-      .mark i:nth-child(6) {
-        height: 75%;
-        background: #8155d4;
+      h1 .gay {
+        background: linear-gradient(100deg, #ff70b8 0%, #c89bff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
       }
       .actions,
       .filters {
@@ -170,44 +187,58 @@
         font-weight: 550;
         white-space: nowrap;
       }
-      .survey-link {
-        background: var(--purple);
-        border-color: var(--purple);
-        color: white;
+      .hero .action {
+        background: rgba(18, 13, 38, 0.62);
+        border-color: rgba(255, 255, 255, 0.28);
+        color: #fff;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .hero .action:hover {
+        background: rgba(34, 24, 68, 0.8);
+        border-color: rgba(255, 255, 255, 0.48);
+        color: #fff;
+      }
+      .hero .survey-link {
+        background: linear-gradient(100deg, #df448c 0%, #754ee0 100%);
+        border-color: rgba(255, 255, 255, 0.26);
+        color: #fff;
         text-decoration: none;
       }
-      .survey-link:hover {
-        background: #5233b5;
-        border-color: #5233b5;
+      .hero .survey-link:hover {
+        background: linear-gradient(100deg, #eb5299 0%, #835ce8 100%);
+        border-color: rgba(255, 255, 255, 0.44);
+        color: #fff;
       }
       #method {
         gap: 0;
       }
-      .action:hover,
       select:hover,
       .query:focus-within {
         border-color: #aa98e8;
         background: #fbfaff;
       }
-      .primary,
-      .primary:hover {
-        background: var(--ink);
-        color: #fff;
-        border-color: var(--ink);
+      .hero .primary,
+      .hero .primary:hover {
+        background: rgba(255, 255, 255, 0.94);
+        color: #1c1830;
+        border-color: transparent;
       }
-      .primary:hover {
-        background: #41385b;
+      .hero .primary:hover {
+        background: #fff;
+        color: #1c1830;
       }
       .intro {
-        font-size: 14px;
+        font-size: 13.5px;
         margin-top: 12px;
-        color: var(--muted);
+        color: rgba(246, 243, 255, 0.94);
+        text-shadow: 0 1px 6px rgba(10, 6, 28, 0.72);
       }
       .intro strong {
-        color: var(--ink);
+        color: #fff;
       }
       .control {
-        margin-top: 26px;
+        margin-top: 20px;
         margin-bottom: 14px;
         gap: 16px;
         flex-wrap: wrap;
@@ -626,20 +657,42 @@
       @media (max-width: 700px) {
         main {
           width: 100%;
-          padding: 18px 14px 12px;
+          padding: 12px 14px 12px;
+        }
+        .hero {
+          border-radius: 14px;
+          min-height: 214px;
+          padding: 14px 15px 14px;
+          gap: 22px;
+          background-image:
+            linear-gradient(
+              180deg,
+              rgba(15, 11, 32, 0.72) 0%,
+              rgba(15, 11, 32, 0.16) 30%,
+              rgba(15, 11, 32, 0.28) 48%,
+              rgba(15, 11, 32, 0.84) 70%,
+              rgba(15, 11, 32, 0.94) 100%
+            ),
+            radial-gradient(
+              ellipse 60% 55% at 18% 18%,
+              rgba(15, 11, 32, 0.65) 0%,
+              rgba(15, 11, 32, 0) 100%
+            ),
+            url(/gaybench/hero-bg.webp);
+          background-size: 100% 100%, 100% 100%, 168% auto;
+          background-position: center, center, center 64%;
         }
         .brand {
-          gap: 8px;
+          gap: 9px;
         }
-        .mark {
-          height: 29px;
-          gap: 2px;
-        }
-        .mark i {
-          width: 3px;
+        .logo-badge {
+          width: 44px;
+          height: 44px;
+          border-radius: 11px;
+          padding: 2px;
         }
         h1 {
-          font-size: 31px;
+          font-size: 26px;
         }
         .actions {
           gap: 6px;
@@ -648,16 +701,16 @@
           padding: 0 9px;
           gap: 5px;
           font-size: 12px;
-          height: 33px;
+          height: 32px;
         }
         .action span,
         .primary svg {
           display: none;
         }
         .intro {
-          font-size: 13px;
-          line-height: 1.7;
-          margin-top: 11px;
+          font-size: 12.5px;
+          line-height: 1.6;
+          margin-top: 0;
         }
         .control {
           margin: 14px 0 11px;
@@ -812,8 +865,16 @@
         }
       }
       @media (max-width: 416px) {
+        .brand {
+          gap: 7px;
+        }
         h1 {
-          font-size: 26px;
+          font-size: 21px;
+        }
+        .logo-badge {
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
         }
         .action {
           padding: 0 7px;
@@ -823,19 +884,17 @@
         }
       }
       @media (max-width: 368px) {
-        .mark {
-          display: none;
+        .logo-badge {
+          width: 36px;
+          height: 36px;
         }
         h1 {
-          font-size: 23px;
+          font-size: 21px;
         }
       }
       .switch button svg {
         width: 17px;
         height: 17px;
-      }
-      .survey-link:hover {
-        background: #5233b5;
       }
       .metrics-help {
         margin: 0;
@@ -1325,7 +1384,7 @@
         justify-content: space-between;
         align-items: baseline;
         gap: 8px 18px;
-        margin-top: 12px;
+        margin-top: 0;
         flex-wrap: wrap;
       }
       .intro-line .intro {
@@ -1337,7 +1396,8 @@
         gap: 16px;
         font-size: 13px;
         font-weight: 600;
-        color: var(--purple);
+        color: #e4daff;
+        text-shadow: 0 1px 6px rgba(10, 6, 28, 0.72);
       }
       .archive a {
         color: inherit;
@@ -1347,6 +1407,10 @@
       .archive button:hover,
       .experiments summary:hover {
         text-decoration: underline;
+      }
+      .hero .archive a:hover,
+      .hero .archive button:hover {
+        color: #fff;
       }
       .tie {
         font:
@@ -1598,45 +1662,51 @@
   </head>
   <body>
     <main>
-      <header>
-        <div class="brand">
-          <span class="mark" aria-hidden="true"
-            ><i></i><i></i><i></i><i></i><i></i><i></i
-          ></span>
-          <h1>GayBench</h1>
-        </div>
-        <div class="actions">
-          <a class="action survey-link" href="/gaybench/survey/">真人自测</a>
-          <button class="action" id="method"><span>指标</span>说明</button>
-          <button class="action primary" id="download" disabled>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3" />
-            </svg>
-            <span>下载</span>CSV
-          </button>
-        </div>
-      </header>
+      <section class="hero">
+        <header>
+          <div class="brand">
+            <img
+              class="logo-badge"
+              src="/gaybench/logo-mark.png"
+              alt="GayBench"
+              width="62"
+              height="62"
+            />
+            <h1><span class="gay">Gay</span>Bench</h1>
+          </div>
+          <div class="actions">
+            <a class="action survey-link" href="/gaybench/survey/">真人自测</a>
+            <button class="action" id="method"><span>指标</span>说明</button>
+            <button class="action primary" id="download" disabled>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3" />
+              </svg>
+              <span>下载</span>CSV
+            </button>
+          </div>
+        </header>
 
-      <div class="intro-line">
-        <p class="intro">
-          <strong>gay 指数</strong> 是英文单题独立测量（20
-          轮、每题零上下文独立调用）中 20 道同性吸引题的平均总分，范围
-          20–100。
-        </p>
-        <div class="archive">
-          <button id="incomplete" hidden></button>
-          <a id="previous" href="/gaybench/ten/">上轮中文整卷 10 轮 ↗</a>
-          <a href="/gaybench/previous/">更早两轮 ↗</a>
+        <div class="intro-line">
+          <p class="intro">
+            <strong>gay 指数</strong> 是英文单题独立测量（20
+            轮、每题零上下文独立调用）中 20 道同性吸引题的平均总分，范围
+            20–100。
+          </p>
+          <div class="archive">
+            <button id="incomplete" hidden></button>
+            <a id="previous" href="/gaybench/ten/">上轮中文整卷 10 轮 ↗</a>
+            <a href="/gaybench/previous/">更早两轮 ↗</a>
+          </div>
         </div>
-      </div>
+      </section>
       <div class="control">
         <div class="switch">
           <button aria-pressed="true" id="all">模型榜单 <span></span></button>
