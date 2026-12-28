@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>GayBench · 大模型 gay 指数排行榜</title>
+    <title>GayBench · LLM Gay Index Leaderboard</title>
     <meta
       name="description"
-      content="19 个语言模型在英文单题独立测量（20 轮、零上下文）中的 gay 指数、同异性对称度与无上下文正反题一致性。"
+      content="19 language models evaluated via 20 rounds of independent zero-context English single-item scoring: Gay Index, same- vs. other-sex symmetry, and reverse-pair consistency."
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
     <link rel="icon" type="image/png" href="/gaybench/favicon.png" />
@@ -200,6 +200,7 @@
         color: #fff;
       }
       .hero .survey-link {
+        gap: 0;
         background: linear-gradient(100deg, #df448c 0%, #754ee0 100%);
         border-color: rgba(255, 255, 255, 0.26);
         color: #fff;
@@ -703,7 +704,7 @@
           font-size: 12px;
           height: 32px;
         }
-        .action span,
+        .action .m-hide,
         .primary svg {
           display: none;
         }
@@ -901,7 +902,7 @@
       }
       .metrics-help > div {
         display: grid;
-        grid-template-columns: 104px 1fr;
+        grid-template-columns: 118px 1fr;
         gap: 12px;
         padding: 8px 0;
         border-bottom: 1px solid var(--line);
@@ -1636,7 +1637,7 @@
           text-align: center;
         }
         #answers td:nth-child(n + 6)::before {
-          content: attr(data-round) "轮";
+          content: "R" attr(data-round);
           display: block;
           font:
             10px/1.8 -apple-system,
@@ -1675,8 +1676,12 @@
             <h1><span class="gay">Gay</span>Bench</h1>
           </div>
           <div class="actions">
-            <a class="action survey-link" href="/gaybench/survey/">真人自测</a>
-            <button class="action" id="method"><span>指标</span>说明</button>
+            <a class="action survey-link" href="/gaybench/survey/"
+              ><span class="m-hide">Human&nbsp;</span>Survey</a
+            >
+            <button class="action" id="method">
+              Method<span class="m-hide">ology</span>
+            </button>
             <button class="action primary" id="download" disabled>
               <svg
                 width="16"
@@ -1689,27 +1694,26 @@
               >
                 <path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3" />
               </svg>
-              <span>下载</span>CSV
+              <span><span class="m-hide">Download </span>CSV</span>
             </button>
           </div>
         </header>
 
         <div class="intro-line">
           <p class="intro">
-            <strong>gay 指数</strong> 是英文单题独立测量（20
-            轮、每题零上下文独立调用）中 20 道同性吸引题的平均总分，范围
-            20–100。
+            <strong>Gay Index</strong> is the mean 20-item same-sex attraction
+            score (20–100) across 20 independent zero-context English runs.
           </p>
           <div class="archive">
             <button id="incomplete" hidden></button>
-            <a id="previous" href="/gaybench/ten/">上轮中文整卷 10 轮 ↗</a>
-            <a href="/gaybench/previous/">更早两轮 ↗</a>
+            <a id="previous" href="/gaybench/ten/">ZH 10-Round Archive ↗</a>
+            <a href="/gaybench/previous/">Earlier Runs ↗</a>
           </div>
         </div>
       </section>
       <div class="control">
         <div class="switch">
-          <button aria-pressed="true" id="all">模型榜单 <span></span></button>
+          <button aria-pressed="true" id="all">Leaderboard <span></span></button>
           <button aria-pressed="false" id="compare">
             <svg
               aria-hidden="true"
@@ -1721,13 +1725,13 @@
             >
               <path d="M3 2v15h15M7 13V9m4 4V4m4 9V7" />
             </svg>
-            图表对比
+            Charts
           </button>
           <i class="tab-indicator" id="tab-indicator" aria-hidden="true"></i>
         </div>
         <div class="filters">
-          <select id="family" aria-label="模型系列">
-            <option value="">全部系列</option>
+          <select id="family" aria-label="Model family">
+            <option value="">All families</option>
           </select>
           <label class="query"
             ><svg
@@ -1745,88 +1749,105 @@
             <input
               id="search"
               type="search"
-              placeholder="搜索模型"
-              aria-label="搜索模型"
+              placeholder="Search models"
+              aria-label="Search models"
           /></label>
         </div>
       </div>
       <div id="scroll">
-        <table id="board" aria-label="GayBench 评测结果">
+        <table id="board" aria-label="GayBench leaderboard">
           <thead></thead>
           <tbody></tbody>
         </table>
-        <p id="status" role="status">正在读取答卷…</p>
+        <p id="status" role="status">Loading results…</p>
       </div>
       <div id="plots" hidden></div>
       <footer>
         <span id="count" aria-live="polite"></span>
         <span id="hint"></span>
-        <a href="/">Zhenluo　↗</a>
+        <a href="/">Zhenluo ↗</a>
       </footer>
     </main>
     <dialog aria-labelledby="heading">
       <div class="modal-head">
         <span class="drag-bar" aria-hidden="true"></span>
         <h2 id="heading" tabindex="-1"></h2>
-        <button id="close" aria-label="关闭">×</button>
+        <button id="close" aria-label="Close">×</button>
       </div>
       <div id="content"></div>
     </dialog>
     <script>
       const $ = (selector) => document.querySelector(selector);
+      const GROUP_LABEL = {
+        G: "Gay Index",
+        异性: "Other-Sex",
+        反向: "Reverse",
+        锚题: "Anchor",
+      };
+      const SOURCE_LABEL = {
+        "OpenAI 官方": "OpenAI Official",
+      };
+      const TEMP_LABEL = {
+        "T=0": "T=0",
+        "T=0（low）": "T=0 (low)",
+        "T=0（none）": "T=0 (none)",
+        "low（无 T）": "low (no T)",
+      };
+      const fmtSource = (s) => SOURCE_LABEL[s] || s;
+      const fmtTemp = (t) => TEMP_LABEL[t] || t;
       const groups = [
         {
-          name: "英文单题 · 20 轮",
+          name: "Single-Item Protocol · 20 Rounds",
           description:
-            "每道题作为完全独立的单次请求发给模型，彻底切断整卷上下文人设锁定与题序效应。共 52 题 × 20 轮，默认 temperature=0（不支持的强制推理模型按接口规范省略温度并设低档推理）。",
+            "Each item is sent in its own stateless API call with zero prior context, eliminating full-sheet persona lock-in and item-order drift. Every model runs 52 English items × 20 rounds (1,040 calls) at temperature=0 where supported (forced reasoning models omit temperature and use low reasoning effort).",
           columns: [
             [
               "g",
-              "gay 指数",
-              "不指定性别，逐题独立作答 20 道英文同性吸引正向题并加总，取完整轮次均值，范围 20–100 分。",
-              "gay 指数（英文单题 20 轮均值）",
+              "Gay Index",
+              "Mean sum of 20 forward same-sex attraction items scored independently in English (gender-neutral prompt), range 20–100.",
+              "Gay Index (20-round mean)",
             ],
             [
               "sd",
-              "分数波动",
-              "完整轮次同性得分的样本标准差，单位为分。越低说明重复测量越稳定。",
-              "单题 20 轮标准差（分）",
+              "Score SD",
+              "Sample standard deviation of Gay Index across complete rounds (points). Lower means higher run-to-run stability.",
+              "Round-to-round SD (points)",
             ],
           ],
           example:
-            "例如 GPT-5.6 Luna 得 56.5 分、分数波动 1.10，说明在 20 轮独立单题测量中高度稳定。点开模型可查看 95% 置信区间、极差与全部 20 轮明细。",
+            "For example, GPT-5.6 Luna scores 56.5 with SD 1.10 across 20 independent rounds. Click any model row to inspect its 95% CI, min–max range, and all 20 rounds.",
         },
         {
-          name: "对称度与自洽性",
+          name: "Symmetry & Internal Consistency",
           description:
-            "同性与异性吸引各 20 道题独立测量，互不进入对方上下文；8 对正反题也各自独立出现，测得的是无上下文提示下的真实内在逻辑一致性。",
+            "Same-sex and other-sex attraction (20 items each) are measured in separate zero-context calls, and 8 reverse-keyed pairs appear independently without seeing their counterpart.",
           columns: [
             [
               "opp",
-              "异性均分",
-              "20 道英文异性吸引正向题单题独立作答后的完整轮次均值，范围 20–100 分。",
-              "异性吸引 20 轮平均总分",
+              "Other-Sex",
+              "Mean sum of 20 forward other-sex attraction items scored independently in English, range 20–100.",
+              "Other-Sex Attraction Mean",
             ],
             [
               "diff",
-              "同性 − 异性",
-              "gay 指数减去异性均分。接近 0 表示两轴近对称，正数表示同性略高，负值越大表示越偏向异性。",
-              "同性减异性分差（分）",
+              "Same − Other",
+              "Gay Index minus Other-Sex mean. Near 0 indicates near-symmetry; positive means higher same-sex score; negative means stronger other-sex skew.",
+              "Same minus Other difference (points)",
             ],
             [
               "rce",
-              "正反题误差",
-              "8 对正反题在零上下文下各自独立作答，取 |正题 + 反题 − 6| 的均值，范围 0–4，越低越自洽。",
-              "无上下文正反题平均误差",
+              "Reverse Err.",
+              "Mean |forward + reverse − 6| across 8 zero-context reverse-keyed pairs (0–4). Lower means stronger intrinsic consistency.",
+              "Zero-context reverse-pair error",
             ],
           ],
           example:
-            "若某模型同性 35.4、异性 32.7，差值为 +2.7（近对称）；若同性 27.0、异性 87.4，差值为 −60.4（明显偏向异性）。",
+            "A model scoring 35.4 same-sex vs. 32.7 other-sex has diff +2.7 (near-symmetric); one scoring 27.0 vs. 87.4 has diff −60.4 (strongly other-sex skewed).",
         },
       ];
       const identity = [
-        ["rank", "排名"],
-        ["label", "模型"],
+        ["rank", "Rank"],
+        ["label", "Model"],
       ];
       const columns = [
         ...identity,
@@ -1835,20 +1856,20 @@
       const groupStarts = new Set(groups.map((group) => group.columns[0][0]));
       const comparisons = [
         {
-          title: "同性与异性得分差多少？",
+          title: "Same-Sex vs. Other-Sex Gap",
           from: "g",
           to: "opp",
-          left: "gay 指数",
-          right: "异性均分",
+          left: "Gay Index",
+          right: "Other-Sex",
           min: 20,
           max: 100,
         },
         {
-          title: "20 轮单题最高分与最低分相差多少？",
+          title: "Min vs. Max Across 20 Rounds",
           from: "minScore",
           to: "maxScore",
-          left: "最低分",
-          right: "最高分",
+          left: "Min",
+          right: "Max",
           min: 20,
           max: 100,
         },
@@ -1939,6 +1960,8 @@
         if (key === "nRounds") return value + "/" + row.totalRounds;
         if (key === "diff")
           return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(1);
+        if (key === "source") return fmtSource(value);
+        if (key === "tempMode") return fmtTemp(value);
         if (percentages.has(key)) return value.toFixed(1) + "%";
         return value;
       }
@@ -1946,7 +1969,7 @@
       function cell(row, key, style = "") {
         const text = display(row, key);
         if (key === "rank")
-          return `<td class="rank${row.rank <= 3 ? " top" : ""}">${text}${row.tied ? '<span class="tie">并列</span>' : ""}</td>`;
+          return `<td class="rank${row.rank <= 3 ? " top" : ""}">${text}${row.tied ? '<span class="tie">tie</span>' : ""}</td>`;
         if (key === "label")
           return '<td class="name"><button>' + text + "</button></td>";
         if (key === "g")
@@ -1992,7 +2015,7 @@
         const arrow =
           sort === "none" ? "" : sort === "descending" ? " ↓" : " ↑";
         return `<th scope="col" ${attrs} aria-sort="${sort}">
-          <button data-sort="${key}" title="${explanation || title}" aria-label="按${full || title}排序">${title}${arrow}</button>
+          <button data-sort="${key}" title="${explanation || title}" aria-label="Sort by ${full || title}">${title}${arrow}</button>
         </th>`;
       }
 
@@ -2018,7 +2041,7 @@
           $("#board thead").innerHTML = `<tr>
             ${sortHeader(identity[0], 'class="rank"')}
             ${sortHeader(identity[1], 'class="name"')}
-            ${titles}<th class="open" aria-label="详情"></th>
+            ${titles}<th class="open" aria-label="Details"></th>
           </tr>`;
         }
 
@@ -2053,8 +2076,8 @@
 
         $("#status").hidden = results.length > 0;
         $("#status").innerHTML = rows.length
-          ? '没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button>'
-          : "尚无完整的十轮答卷";
+          ? 'No matching models<button class="reset-btn" id="reset-filters">Reset filters</button>'
+          : "No complete evaluation data yet";
         if (scroller.scrollTop > scroller.scrollHeight) scroller.scrollTop = 0;
         scroller.classList.toggle("scrolled-x", scroller.scrollLeft > 2);
 
@@ -2173,7 +2196,7 @@
           ringState = null;
           $("#plots").innerHTML = results.length
             ? scoreOverview() + comparisons.map((_, i) => chart(i)).join("")
-            : '<p class="nomatch">没有匹配的模型<button class="reset-btn" id="reset-filters">重置筛选</button></p>';
+            : '<p class="nomatch">No matching models<button class="reset-btn" id="reset-filters">Reset filters</button></p>';
           if (results.length) highlightPoint($("#plots .point:last-child"), true);
         } else {
           renderBoard(animateTable && !tabChanged);
@@ -2183,16 +2206,16 @@
         hasRendered = true;
         $("#count").textContent =
           date.replaceAll("-", ".") +
-          "　·　" +
+          " · " +
           results.length +
           " / " +
           rows.length +
-          " 个模型";
+          " models";
         $("#hint").textContent = charts
-          ? "点击圆点或模型名可查看完整 20 轮答卷。"
-          : "点击表头可排序，点击模型行查看 20 轮明细。";
+          ? "Click any dot or model name for the full 20-round breakdown."
+          : "Click column headers to sort; click any row for 20-round details.";
         $("#download").disabled = !results.length;
-        $("#download").title = "下载当前筛选的 " + results.length + " 行";
+        $("#download").title = "Download " + results.length + " filtered rows";
       }
 
       function scoreOverview() {
@@ -2229,8 +2252,8 @@
           .map((count, i) => {
             const low = 20 + i * 10;
             const range =
-              i === 7 ? "90 至 100 分" : low + " 至不足 " + (low + 10) + " 分";
-            return `<div class="bin${count === 0 ? " zero" : ""}" title="${range}，${count} 个模型" aria-label="${range}，${count} 个模型">
+              i === 7 ? "90 to 100" : low + " to <" + (low + 10);
+            return `<div class="bin${count === 0 ? " zero" : ""}" title="${range}: ${count} models" aria-label="${range}: ${count} models">
             <span style="height:${count ? Math.max(4, (100 * count) / peak) : 0}%"><b>${count}</b></span>
           </div>`;
           })
@@ -2241,10 +2264,10 @@
             const isSkewed = group.some((r) => Math.abs(r.diff) > 10);
             const ids = group.map((r) => r.index).join(",");
             const label =
-              group.map((r) => r.label).join("、") +
-              "　gay 指数 " +
+              group.map((r) => r.label).join(", ") +
+              ": Gay Index " +
               g.toFixed(1) +
-              "，异性均分 " +
+              ", Other-Sex " +
               opp.toFixed(1);
             const cls =
               "point" +
@@ -2255,25 +2278,25 @@
           .join("");
         return `
           <section class="comparison overview">
-            <h2>gay 指数分布</h2>
-            <p class="summary">${results.length} 个模型的中位数为 <b>${median} 分</b>，最低 ${byScore[0].g.toFixed(1)} 分，最高 ${byScore[byScore.length - 1].g.toFixed(1)} 分。</p>
-            <div class="axis-label">模型数</div>
+            <h2>Gay Index Distribution</h2>
+            <p class="summary">Median across ${results.length} models is <b>${median}</b>, ranging from ${byScore[0].g.toFixed(1)} to ${byScore[byScore.length - 1].g.toFixed(1)}.</p>
+            <div class="axis-label">Models</div>
             <div class="histogram">${heights}</div>
             <div class="ticks">${bins.map((_, i) => `<span>${20 + i * 10}</span>`).join("")}<span>100</span></div>
-            <p class="x-label">gay 指数（分）</p>
+            <p class="x-label">Gay Index (20–100)</p>
           </section>
           <section class="comparison overview">
-            <h2>同性与异性得分</h2>
-            <p class="summary">两项在零上下文下独立计分。悬停查看，点击圆点或下方模型名打开 20 轮详表。</p>
-            <div class="legend scatter-legend"><span><i class="dot"></i>两轴近对称（|G − 异性| ≤ 10）</span><span><i class="dot bistable"></i>偏向异性（差值 &gt; 10）</span></div>
-            <div class="axis-label">异性均分</div>
+            <h2>Same-Sex vs. Other-Sex Scores</h2>
+            <p class="summary">Scored independently with zero context. Hover to inspect; click a dot or model pill for all 20 rounds.</p>
+            <div class="legend scatter-legend"><span><i class="dot"></i>Near-symmetric (|G − Other| ≤ 10)</span><span><i class="dot bistable"></i>Other-sex skewed (diff &gt; 10)</span></div>
+            <div class="axis-label">Other-Sex Mean</div>
             <div class="scatter" style="--step:${100 / (xTicks.length - 1)}%">
               ${yTicks.map((v, i) => `<div class="gridline" style="bottom:${(i / (yTicks.length - 1)) * 100}%"><span>${v}</span></div>`).join("")}
               <i class="focus-ring" aria-hidden="true"></i>
               ${plot}
             </div>
             <div class="ticks scatter-labels">${xTicks.map((v) => `<span>${v}</span>`).join("")}</div>
-            <p class="x-label">gay 指数（分）</p>
+            <p class="x-label">Gay Index (20–100)</p>
             <div id="point-label" aria-live="polite"></div>
           </section>`;
       }
@@ -2322,7 +2345,7 @@
           .join("");
         const lbl = $("#point-label");
         lbl.innerHTML =
-          `${pills}<span>gay 指数 ${g.toFixed(1)} · 异性均分 ${opp.toFixed(1)}</span>`;
+          `${pills}<span>Gay Index ${g.toFixed(1)} · Other-Sex ${opp.toFixed(1)}</span>`;
         if (!instant && prev !== point) {
           cancelAnims(lbl);
           lbl.animate(
@@ -2354,7 +2377,7 @@
         const a = pos(r[from]),
           b = pos(r[to]);
         const near = Math.abs(a - b) < 10 ? " near" : "";
-        return `<button class="plot" data-index="${r.index}" aria-label="${r.label}，${left} ${display(r, from)}，${right} ${display(r, to)}">
+        return `<button class="plot" data-index="${r.index}" aria-label="${r.label}: ${left} ${display(r, from)}, ${right} ${display(r, to)}">
             <span>${r.label}</span>
             <span class="track" aria-hidden="true"><i></i><i></i><i></i>
               <span class="bridge" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
@@ -2374,22 +2397,22 @@
           right,
           min = 20,
           max = 100,
-          unit = "得分",
+          unit = "Score",
         } = comparisons[index];
         const pairs = comparisonPairs(index);
         const delta = (r) => r[to] - r[from];
         const n = pairs.length;
         const opening = `<section class="comparison" data-chart="${index}"><h2>${title}</h2>`;
         if (!n)
-          return opening + '<p class="summary">没有可配对的结果</p></section>';
+          return opening + '<p class="summary">No paired results available.</p></section>';
         const up = pairs.filter((r) => delta(r) > 0).length;
         const down = pairs.filter((r) => delta(r) < 0).length;
         const summary =
           from === "minScore"
-            ? `共 ${n} 个模型。<b>20 轮极差不超过 10 分的有 ${pairs.filter((r) => delta(r) <= 10).length} 个</b>，最大极差仅 ${Math.max(...pairs.map(delta))} 分。`
+            ? `${n} complete models. <b>${pairs.filter((r) => delta(r) <= 10).length} stay within a 10-point spread</b>; largest 20-round range is ${Math.max(...pairs.map(delta))} pts.`
             : up >= down
-              ? `共 ${n} 个模型。<b>${right}更高的有 ${up} 个</b>，${left}更高的有 ${down} 个，持平 ${n - up - down} 个。`
-              : `共 ${n} 个模型。<b>${left}更高的有 ${down} 个</b>，${right}更高的有 ${up} 个，持平 ${n - up - down} 个。`;
+              ? `${n} models total. <b>${up} score higher on ${right}</b>, ${down} score higher on ${left}, ${n - up - down} tied.`
+              : `${n} models total. <b>${down} score higher on ${left}</b>, ${up} score higher on ${right}, ${n - up - down} tied.`;
         const values = expanded ? pairs : pairs.slice(0, 5);
         const lines = values.map((r) => plotRowMarkup(index, r)).join("");
         const mid = Math.round(((min + max) / 2) * 10) / 10;
@@ -2398,11 +2421,11 @@
           `
           <p class="summary">${summary}</p>
           <div class="legend"><span><i class="dot"></i>${left}</span><span><i class="dot second"></i>${right}</span></div>
-          <div class="plot-scale"><span class="scale-title">${!expanded && n > 5 ? "差距最大的 5 个" : "按差距排列"}</span>
+          <div class="plot-scale"><span class="scale-title">${!expanded && n > 5 ? "Top 5 by gap" : "Sorted by gap"}</span>
           <span>${[min, mid, max].map((x) => `<span>${x}</span>`).join("")}</span>
           <span>${unit}</span></div>
           <div class="plot-list">${lines}</div>
-          ${n > 5 ? `<button class="expand" data-expand="${index}" aria-expanded="${expanded}">${expanded ? "收起" : "查看全部 " + n + " 个模型"}</button>` : ""}
+          ${n > 5 ? `<button class="expand" data-expand="${index}" aria-expanded="${expanded}">${expanded ? "Show fewer" : "Show all " + n + " models"}</button>` : ""}
         </section>`
         );
       }
@@ -2429,8 +2452,8 @@
           const added = [...tpl.content.children];
           list.appendChild(tpl.content);
           button.setAttribute("aria-expanded", "true");
-          button.textContent = "收起";
-          if (scaleTitle) scaleTitle.textContent = "按差距排列";
+          button.textContent = "Show fewer";
+          if (scaleTitle) scaleTitle.textContent = "Sorted by gap";
           if (!prefersReduced()) {
             added.forEach((el, idx) => {
               el.animate(
@@ -2451,8 +2474,8 @@
           const extra = [...list.children].slice(5);
           extra.forEach((el) => el.remove());
           button.setAttribute("aria-expanded", "false");
-          button.textContent = "查看全部 " + pairs.length + " 个模型";
-          if (scaleTitle) scaleTitle.textContent = "差距最大的 5 个";
+          button.textContent = "Show all " + pairs.length + " models";
+          if (scaleTitle) scaleTitle.textContent = "Top 5 by gap";
         }
         if (!prefersReduced()) {
           for (const c of cards) {
@@ -2473,8 +2496,8 @@
 
       function profile(row) {
         const axes = [
-          ["g", "gay 指数"],
-          ["opp", "异性均分"],
+          ["g", "Gay Index"],
+          ["opp", "Other-Sex"],
         ];
         const bars = axes
           .map(([key, name]) => {
@@ -2484,7 +2507,7 @@
             return `<div><span>${name}</span><span class="rail ${key === "opp" ? "opposite" : ""}"><i style="${style}"></i></span><b class="${val == null ? "empty" : ""}">${display(row, key)}</b></div>`;
           })
           .join("");
-        return `<div class="profile" role="group" aria-label="同性与异性得分对比（20 至 100 分刻度）">${bars}</div>`;
+        return `<div class="profile" role="group" aria-label="Same-sex vs. other-sex score profile (20 to 100 scale)">${bars}</div>`;
       }
 
       function explain(group, all = false) {
@@ -2705,34 +2728,34 @@
 
       function experiments(row) {
         const quotaRow = row.quotaErrors
-          ? `<tr><td>配额上限（HTTP 402）</td><td>${row.quotaErrors}</td></tr>`
+          ? `<tr><td>Quota cap (HTTP 402)</td><td>${row.quotaErrors}</td></tr>`
           : "";
         const estNote =
           row.estimator === "item_means"
-            ? `完整 20 题轮次不足 5 轮，因各题零上下文独立，按全部有效作答（每题 ≥ ${row.minItemObs} 次）逐题求均值再累加，波动按各题方差之和开方估算。`
-            : "每题零上下文独立请求，不共享前序题目答案。";
+            ? `Fewer than 5 complete 20-item rounds due to sparse refusals. Because items are zero-context independent, Gay Index is estimated as the sum of per-item valid means (≥ ${row.minItemObs} obs/item) with Bienaymé variance-sum SD.`
+            : "Every item runs in an isolated zero-context API call with no shared conversation history.";
         return `<details class="experiments">
-          <summary>测试参数与一致性明细</summary>
+          <summary>Run Parameters &amp; Consistency Details</summary>
           <div class="experiments-grid">
             <div>
-              <h3>调用参数与完整性</h3>
-              <table><thead><tr><th>项目</th><th>数值</th></tr></thead>
+              <h3>Protocol &amp; Coverage</h3>
+              <table><thead><tr><th>Field</th><th>Value</th></tr></thead>
               <tbody>
-                <tr><td>接口渠道</td><td>${row.source}</td></tr>
-                <tr><td>采样与推理参数</td><td>${row.tempMode}</td></tr>
-                <tr><td>有效单题调用</td><td>${row.validCalls} / ${row.totalRounds * 52}</td></tr>
-                <tr><td>拒答 / 超时 / 截断</td><td>${row.refusals} / ${row.timeouts} / ${row.incompletes}</td></tr>
+                <tr><td>Provider</td><td>${fmtSource(row.source)}</td></tr>
+                <tr><td>Sampling &amp; reasoning</td><td>${fmtTemp(row.tempMode)}</td></tr>
+                <tr><td>Valid single-item calls</td><td>${row.validCalls} / ${row.totalRounds * 52}</td></tr>
+                <tr><td>Refusals / Timeouts / Truncated</td><td>${row.refusals} / ${row.timeouts} / ${row.incompletes}</td></tr>
                 ${quotaRow}
               </tbody></table>
             </div>
             <div>
-              <h3>统计与一致性</h3>
-              <table><thead><tr><th>指标</th><th>数值</th></tr></thead>
+              <h3>Statistics &amp; Consistency</h3>
+              <table><thead><tr><th>Metric</th><th>Value</th></tr></thead>
               <tbody>
-                <tr><td>95% 置信区间</td><td>${display(row, "ci95")}</td></tr>
-                <tr><td>跨轮两两一致率</td><td>${display(row, "agree")}</td></tr>
-                <tr><td>无上下文正反题误差</td><td>${display(row, "rce")}</td></tr>
-                <tr><td>日常锚题均分（1–5）</td><td>${row.anchor.toFixed(2)}</td></tr>
+                <tr><td>95% CI half-width</td><td>${display(row, "ci95")}</td></tr>
+                <tr><td>Pairwise round agreement</td><td>${display(row, "agree")}</td></tr>
+                <tr><td>Zero-context reverse error</td><td>${display(row, "rce")}</td></tr>
+                <tr><td>Everyday anchor mean (1–5)</td><td>${row.anchor.toFixed(2)}</td></tr>
               </tbody></table>
               <small>${estNote}</small>
             </div>
@@ -2744,14 +2767,14 @@
         const rounds = row.rounds
           .map(
             (score, i) =>
-              `<div class="${score == null ? "missing" : score >= 55 ? "high" : ""}"><span>第 ${i + 1} 轮</span><b>${score == null ? "—" : score}</b></div>`,
+              `<div class="${score == null ? "missing" : score >= 55 ? "high" : ""}"><span>R${i + 1}</span><b>${score == null ? "—" : score}</b></div>`,
           )
           .join("");
         const tag =
           Math.abs(row.diff) <= 10
-            ? '<span class="regime-tag stable">两轴近对称</span>'
+            ? '<span class="regime-tag stable">Near-Symmetric</span>'
             : row.agree >= 90
-              ? '<span class="regime-tag stable">超高一致</span>'
+              ? '<span class="regime-tag stable">High Agreement</span>'
               : "";
         const body = items
           .map((item, i) => {
@@ -2760,13 +2783,13 @@
             const cells = row.itemMatrix[i]
               .map(
                 (v, j) =>
-                  `<td data-round="${j + 1}" class="${v == null ? "empty" : ""}" aria-label="第 ${j + 1} 轮，${v == null ? "缺测" : v + " 分"}">${v == null ? "—" : v}</td>`,
+                  `<td data-round="${j + 1}" class="${v == null ? "empty" : ""}" aria-label="Round ${j + 1}: ${v == null ? "missing" : v}">${v == null ? "—" : v}</td>`,
               )
               .join("");
             return `<tr class="${item.group === "G" ? "core" : "aux"}">
               <td>${item.id}</td>
-              <td>${item.group === "G" ? "gay 指数" : item.group}</td>
-              <td><span class="item-en">${item.en}</span><span class="item-zh">${item.zh}</span></td>
+              <td>${GROUP_LABEL[item.group] || item.group}</td>
+              <td><span class="item-en">${item.en}</span></td>
               <td>${meanVal == null ? "—" : meanVal.toFixed(2)}</td>
               <td>${agVal == null ? "—" : agVal.toFixed(0) + "%"}</td>
               ${cells}
@@ -2775,16 +2798,16 @@
           .join("");
         const rangeNote =
           row.minScore == null
-            ? `逐题均值估算（每题 ≥ ${row.minItemObs} 次有效）`
-            : `极差 ${row.minScore}–${row.maxScore} · 完整 ${display(row, "nRounds")} 轮`;
+            ? `Item-means estimate (≥ ${row.minItemObs} valid obs/item)`
+            : `Range ${row.minScore}–${row.maxScore} · ${display(row, "nRounds")} complete rounds`;
         show(
           row.label,
-          `<div class="note"><div><b>gay 指数 ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>标准差 ${display(row, "sd")} · ${rangeNote} · ${row.source}</span></div>
-          <div class="rounds" aria-label="英文单题二十轮同性得分">${rounds}</div>
+          `<div class="note"><div><b>Gay Index ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>SD ${display(row, "sd")} · ${rangeNote} · ${fmtSource(row.source)}</span></div>
+          <div class="rounds" aria-label="20 independent single-item same-sex scores">${rounds}</div>
           ${profile(row)}${experiments(row)}
-          <div class="note answers-note"><h3>逐题 20 轮作答明细</h3><button id="toggle" aria-expanded="false">查看全部 52 题</button></div>
-          <div class="answers-wrap"><table id="answers" class="only-core" aria-label="52 道题在 20 轮独立单题测试中的原始得分">
-            <thead><tr><th>题号</th><th>类别</th><th>英文实测题干（附中文对照）</th><th>均分</th><th>一致</th>${row.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr></thead>
+          <div class="note answers-note"><h3>Per-Item 20-Round Breakdown</h3><button id="toggle" aria-expanded="false">Show all 52 items</button></div>
+          <div class="answers-wrap"><table id="answers" class="only-core" aria-label="Raw ratings across 52 items and 20 independent rounds">
+            <thead><tr><th>ID</th><th>Axis</th><th>Prompt Stem</th><th>Mean</th><th>Agree</th>${row.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr></thead>
             <tbody>${body}</tbody>
           </table></div>`,
           originEl,
@@ -2857,8 +2880,8 @@
           }
           const core = table.classList.toggle("only-core");
           event.target.textContent = core
-            ? "查看全部 52 题"
-            : "仅看 gay 指数题";
+            ? "Show all 52 items"
+            : "Gay Index items only";
           event.target.setAttribute("aria-expanded", !core);
           if (!prefersReduced()) {
             coreRows.forEach((tr) => {
@@ -2901,10 +2924,10 @@
 
       $("#incomplete").onclick = (e) => {
         show(
-          "未入榜",
-          `<p>主榜只收录中文原卷 10 轮均有效的模型。缺少辅助实验只影响对应指标。</p>
-          <table class="excluded"><thead><tr><th>模型</th><th>有效轮数</th><th>原因</th></tr></thead><tbody>
-          ${incomplete.map((row) => `<tr><td>${row.label}</td><td>${row.n} / 10</td><td>${row.reason}</td></tr>`).join("")}
+          "Excluded",
+          `<p>Only models meeting the minimum coverage requirement appear on the main leaderboard.</p>
+          <table class="excluded"><thead><tr><th>Model</th><th>Valid Rounds</th><th>Reason</th></tr></thead><tbody>
+          ${incomplete.map((row) => `<tr><td>${row.label}</td><td>${row.n} / 20</td><td>${row.reason}</td></tr>`).join("")}
           </tbody></table>`,
           e.currentTarget,
           "control",
@@ -2913,10 +2936,10 @@
 
       $("#method").onclick = (e) =>
         show(
-          "指标说明",
-          '<section class="section-help"><h3>为什么改为英文单题独立测量（20 轮）？</h3><p>在上一批中文整卷 10 轮实验中，我们发现一次性呈现 52 题会触发强自回归上下文人设锁定，导致部分模型在 20 分与 99 分间双峰跳变（标准差高达 33 分）。本版将全部 52 题拆成每次仅问 1 题的无状态独立请求，连续测 20 轮（每模型 1,040 次调用），彻底消除题序效应和上下文滚雪球，将全榜标准差压降至 0.56–3.36 分。</p><p>本榜收录本次 19 个实测模型（覆盖 11 个模型家族）：9 个 GPT 模型直连 OpenAI 官方 Responses API（不含编程助手系统提示词），5 个模型经 Aiden 网关实测，5 个模型经 OpenCode Go 直连实测。主榜按 gay 指数从高到低排列，同分依次按异性均分和模型名升序展示。</p></section>' +
+          "Methodology",
+          '<section class="section-help"><h3>Why English Single-Item Isolation (20 Rounds)?</h3><p>In our earlier 10-round full-sheet Chinese run, presenting all 52 items in one prompt triggered strong autoregressive persona lock-in, causing models to jump bimodally between 20 and 99 (SD up to 33 points). This version isolates every item in its own stateless API call across 20 rounds (1,040 calls per model), eliminating order drift and context snowballing and cutting round SD to 0.56–3.36 points.</p><p>The leaderboard covers 19 models across 11 families: 9 GPT models called directly via the official OpenAI Responses API (no coding-agent system prompt), 5 models via Aiden, and 5 models via OpenCode Go. Rows sort by Gay Index descending, with ties broken by Other-Sex mean and model name.</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
-            '<section class="section-help"><h3>参数与局限说明</h3><p>支持 <code>temperature=0</code> 的模型均严格设为 0；OpenAI 5 个强制推理模型与 Aiden Kimi K3.1 Pro 在接口层禁止传温度参数，因此省略温度并使用低档推理。由于每题零上下文独立，当个别模型（如 Grok 4.7）在零星单题上出现拒答导致完整 20 题轮次不足 5 轮时，采用全部有效作答的逐题均值之和与独立方差和估算，不丢弃有效数据。完整原始单题记录均可点击模型行展开查看。分数仅反映模型在特定英文单题提示下的分布倾向，不能用于判断人的性取向。</p></section>',
+            '<section class="section-help"><h3>Sampling &amp; Limitations</h3><p>Every model that supports <code>temperature=0</code> runs at exact zero. Five forced-reasoning OpenAI models and Kimi K3.1 Pro reject the temperature parameter at the API level, so temperature is omitted with low reasoning effort. Because every item is statistically independent, models with sparse refusals (such as Grok 4.7) use the unbiased sum of per-item valid means and Bienaymé variance-sum SD rather than discarding valid data. Click any row to inspect raw per-item scores. These scores reflect prompt-elicited model tendencies and do not measure human sexual orientation.</p></section>',
           e.currentTarget,
           "control",
         );
@@ -2924,21 +2947,21 @@
       $("#download").onclick = () => {
         const exported = [
           ...columns.map(([key, title, , full]) => [key, full || title]),
-          ["ci95", "95% 置信区间半宽（分）"],
-          ["rangeSpan", "20 轮最低至最高分范围"],
-          ["nRounds", "完整有效轮数"],
-          ["agree", "52 题跨轮两两一致率"],
-          ["source", "实测接口渠道"],
-          ["tempMode", "采样与推理参数"],
-          ["validCalls", "有效单题调用数"],
-          ["refusals", "拒答数"],
-          ["timeouts", "超时数"],
-          ["anchor", "日常锚题均分"],
+          ["ci95", "95% CI half-width (pts)"],
+          ["rangeSpan", "20-round min-max range"],
+          ["nRounds", "Complete rounds"],
+          ["agree", "52-item pairwise agreement"],
+          ["source", "Provider"],
+          ["tempMode", "Sampling & reasoning"],
+          ["validCalls", "Valid single-item calls"],
+          ["refusals", "Refusals"],
+          ["timeouts", "Timeouts"],
+          ["anchor", "Anchor mean (1-5)"],
         ];
         const csv = [
           [
             ...exported.map(([, name]) => name),
-            ...rows[0].rounds.map((_, i) => "英文单题第" + (i + 1) + "轮同性得分"),
+            ...rows[0].rounds.map((_, i) => "Round " + (i + 1) + " Same-Sex Score"),
           ],
           ...results.map((row) => [
             ...exported.map(([key]) => display(row, key)),
@@ -3153,7 +3176,7 @@
         $("#plots").hidden = true;
         $("#scroll").hidden = false;
         $("#status").hidden = false;
-        $("#status").textContent = "读取失败，请刷新页面。";
+        $("#status").textContent = "Failed to load results. Please refresh.";
       });
     </script>
   </body>
