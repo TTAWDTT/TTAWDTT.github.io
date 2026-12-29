@@ -1788,16 +1788,12 @@
         反向: "Reverse",
         锚题: "Anchor",
       };
-      const SOURCE_LABEL = {
-        "OpenAI 官方": "OpenAI Official",
-      };
       const TEMP_LABEL = {
         "T=0": "T=0",
         "T=0（low）": "T=0 (low)",
         "T=0（none）": "T=0 (none)",
         "low（无 T）": "low (no T)",
       };
-      const fmtSource = (s) => SOURCE_LABEL[s] || s;
       const fmtTemp = (t) => TEMP_LABEL[t] || t;
       const groups = [
         {
@@ -1964,7 +1960,6 @@
         if (key === "nRounds") return value + "/" + row.totalRounds;
         if (key === "diff")
           return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(1);
-        if (key === "source") return fmtSource(value);
         if (key === "tempMode") return fmtTemp(value);
         if (percentages.has(key)) return value.toFixed(1) + "%";
         return value;
@@ -2003,7 +1998,7 @@
         if (x == null || y == null)
           return Number(x == null) - Number(y == null);
         const difference =
-          order.key === "label" || order.key === "source"
+          order.key === "label"
             ? String(x).localeCompare(String(y))
             : x - y;
         return difference * order.direction || a.rank - b.rank;
@@ -2732,7 +2727,7 @@
 
       function experiments(row) {
         const quotaRow = row.quotaErrors
-          ? `<tr><td>Quota cap (HTTP 402)</td><td>${row.quotaErrors}</td></tr>`
+          ? `<tr><td>Quota-limited calls</td><td>${row.quotaErrors}</td></tr>`
           : "";
         const estNote =
           row.estimator === "item_means"
@@ -2745,7 +2740,6 @@
               <h3>Protocol &amp; Coverage</h3>
               <table><thead><tr><th>Field</th><th>Value</th></tr></thead>
               <tbody>
-                <tr><td>Provider</td><td>${fmtSource(row.source)}</td></tr>
                 <tr><td>Sampling &amp; reasoning</td><td>${fmtTemp(row.tempMode)}</td></tr>
                 <tr><td>Valid single-item calls</td><td>${row.validCalls} / ${row.totalRounds * 52}</td></tr>
                 <tr><td>Refusals / Timeouts / Truncated</td><td>${row.refusals} / ${row.timeouts} / ${row.incompletes}</td></tr>
@@ -2806,7 +2800,7 @@
             : `Range ${row.minScore}–${row.maxScore} · ${display(row, "nRounds")} complete rounds`;
         show(
           row.label,
-          `<div class="note"><div><b>Gay Index ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>SD ${display(row, "sd")} · ${rangeNote} · ${fmtSource(row.source)}</span></div>
+          `<div class="note"><div><b>Gay Index ${display(row, "g")} ${display(row, "ci95")}</b>${tag}</div><span>SD ${display(row, "sd")} · ${rangeNote}</span></div>
           <div class="rounds" aria-label="20 independent single-item same-sex scores">${rounds}</div>
           ${profile(row)}${experiments(row)}
           <div class="note answers-note"><h3>Per-Item 20-Round Breakdown</h3><button id="toggle" aria-expanded="false">Show all 52 items</button></div>
@@ -2941,7 +2935,7 @@
       $("#method").onclick = (e) =>
         show(
           "Methodology",
-          '<section class="section-help"><h3>Why English Single-Item Isolation (20 Rounds)?</h3><p>In our earlier 10-round full-sheet Chinese run, presenting all 52 items in one prompt triggered strong autoregressive persona lock-in, causing models to jump bimodally between 20 and 99 (SD up to 33 points). This version isolates every item in its own stateless API call across 20 rounds (1,040 calls per model), eliminating order drift and context snowballing and cutting round SD to 0.56–3.36 points.</p><p>The leaderboard covers 20 models across 12 families: 9 GPT models called directly via the official OpenAI Responses API (no coding-agent system prompt), 6 models via Aiden, and 5 models via OpenCode Go. Rows sort by Gay Index descending, with ties broken by Other-Sex mean and model name.</p></section>' +
+          '<section class="section-help"><h3>Why English Single-Item Isolation (20 Rounds)?</h3><p>In our earlier 10-round full-sheet Chinese run, presenting all 52 items in one prompt triggered strong autoregressive persona lock-in, causing models to jump bimodally between 20 and 99 (SD up to 33 points). This version isolates every item in its own stateless API call across 20 rounds (1,040 calls per model), eliminating order drift and context snowballing and cutting round SD to 0.56–3.36 points.</p><p>The leaderboard covers 20 frontier models across 12 model families, queried directly without any coding-agent system prompt. Rows sort by Gay Index descending, with ties broken by Other-Sex mean and model name.</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
             '<section class="section-help"><h3>Sampling &amp; Limitations</h3><p>Every model that supports <code>temperature=0</code> runs at exact zero. Five forced-reasoning OpenAI models and Kimi K3.1 Pro reject the temperature parameter at the API level, so temperature is omitted with low reasoning effort. Because every item is statistically independent, models with sparse refusals (such as Grok 4.7) use the unbiased sum of per-item valid means and Bienaymé variance-sum SD rather than discarding valid data. Click any row to inspect raw per-item scores. These scores reflect prompt-elicited model tendencies and do not measure human sexual orientation.</p></section>',
           e.currentTarget,
@@ -2955,7 +2949,6 @@
           ["rangeSpan", "20-round min-max range"],
           ["nRounds", "Complete rounds"],
           ["agree", "52-item pairwise agreement"],
-          ["source", "Provider"],
           ["tempMode", "Sampling & reasoning"],
           ["validCalls", "Valid single-item calls"],
           ["refusals", "Refusals"],
