@@ -573,7 +573,7 @@
           </div>
           <p>
             两项各计 20 道正向题，范围 20–100。gay
-            指数对应同性吸引题。榜单上的模型取十轮平均，你的结果来自这一轮。
+            指数对应同性吸引题。主榜单上的模型取 20 轮单题隔离平均，你的结果来自这一轮。
           </p>
           <div class="picks">
             <span>选男性 <b id="male-picks"></b> 次</span>
@@ -923,7 +923,7 @@
         $("#male-picks").textContent = male;
         $("#female-picks").textContent = scenarios.length - male;
         $("#bench-compare").textContent =
-          `参考：54 个入榜大模型十轮 gay 指数中位数为 25.6 分，榜首 GPT-6.2 Astra 为 67.1 分。`;
+          `参考：主榜单 20 个前沿大模型 20 轮单题隔离 gay 指数中位数为 36.5 分，榜首 Hy4 为 61.6 分。`;
         clearDraft();
         $("#quiz").hidden = true;
         $("#result").hidden = false;
