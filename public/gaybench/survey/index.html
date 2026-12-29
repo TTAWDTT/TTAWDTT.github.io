@@ -11,11 +11,31 @@
       content="完成 52 道评分题和 10 道情境选择题，在本机查看结果。是否提交由你决定。"
     />
     <link rel="icon" type="image/png" href="/gaybench/favicon.png" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/fredoka-latin-wght-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/nunito-latin-wght-normal.woff2"
+      crossorigin
+    />
     <style>
       @font-face {
-        font-family: Jakarta;
-        src: url(/fonts/plus-jakarta-sans-normal.woff2) format("woff2");
-        font-weight: 200 800;
+        font-family: "Fredoka";
+        src: url(/fonts/fredoka-latin-wght-normal.woff2) format("woff2");
+        font-weight: 300 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Nunito";
+        src: url(/fonts/nunito-latin-wght-normal.woff2) format("woff2");
+        font-weight: 200 1000;
         font-display: swap;
       }
       :root {
@@ -24,6 +44,8 @@
         --line: #e4e1ee;
         --purple: #6646cb;
         --soft: #f1edff;
+        --display: "Fredoka", "Nunito", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        --sans: "Nunito", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       }
       * {
         box-sizing: border-box;
@@ -32,13 +54,7 @@
         display: none !important;
       }
       body {
-        font:
-          15px/1.65 Jakarta,
-          -apple-system,
-          BlinkMacSystemFont,
-          "PingFang SC",
-          "Microsoft YaHei",
-          sans-serif;
+        font: 15px/1.65 var(--sans);
         background: #faf9fd;
         color: var(--ink);
         margin: 0;
@@ -54,11 +70,13 @@
         margin: 0;
       }
       h1 {
+        font-family: var(--display);
         font-size: clamp(25px, 4.8vw, 34px);
         line-height: 1.35;
-        letter-spacing: -0.035em;
+        letter-spacing: -0.02em;
       }
       h2 {
+        font-family: var(--display);
         font-size: 20px;
       }
       a,
@@ -110,9 +128,10 @@
       }
       .brand {
         gap: 9px;
+        font-family: var(--display);
         font-size: 25px;
-        font-weight: 800;
-        letter-spacing: -0.06em;
+        font-weight: 700;
+        letter-spacing: -0.02em;
         color: var(--ink);
       }
       .brand svg {
@@ -238,11 +257,11 @@
       }
       .num {
         color: var(--purple);
-        font:
-          700 13px/1.9 Jakarta,
-          sans-serif;
+        font: 700 13px/1.9 var(--sans);
+        font-variant-numeric: tabular-nums;
       }
       .choices {
+        position: relative;
         display: grid;
         grid-template-columns: repeat(5, 1fr);
         gap: 8px;
@@ -275,6 +294,8 @@
         opacity: 0;
         width: 1px;
         height: 1px;
+        margin: 0;
+        clip-path: inset(50%);
       }
       .choices input:checked + label,
       .choices input:checked + label b {
@@ -761,11 +782,11 @@
 
       async function init() {
         const [questionnaire, forms] = await Promise.all([
-          fetch("/gaybench/data.json"),
+          fetch("/gaybench/survey/items.json"),
           fetch("/gaybench/survey/forms.json"),
         ]);
         if (!questionnaire.ok || !forms.ok) throw Error();
-        items = (await questionnaire.json()).items;
+        items = await questionnaire.json();
         const allForms = await forms.json();
 
         let restored = null;

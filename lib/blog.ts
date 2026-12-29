@@ -1,12 +1,14 @@
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 
 import katex from "katex";
 
 import {
   resolveBlogCategory,
+  type BlogCategoryKey,
   type BlogCategorySummary,
-} from "@/lib/blog-categories";
+} from "./blog-categories.ts";
+import { getImageMeta } from "./image-meta.ts";
 
 export type BlogHeading = {
   id: string;
@@ -22,8 +24,10 @@ export type BlogPostLink = {
 export type CommandPostItem = {
   slug: string;
   title: string;
+  categoryKey: BlogCategoryKey;
   categoryLabel: string;
   dateDisplay: string;
+  tags: string[];
 };
 
 export type BlogPostMeta = {
@@ -43,6 +47,7 @@ export type BlogPostMeta = {
 export type BlogPost = BlogPostMeta & {
   html: string;
   toc: BlogHeading[];
+  hasMath: boolean;
   prevPost: BlogPostLink | null;
   nextPost: BlogPostLink | null;
 };
@@ -55,9 +60,21 @@ type Frontmatter = {
   tags: string[];
 };
 
+type BlockEntry =
+  | { kind: "html"; html: string }
+  | {
+      kind: "image";
+      src: string;
+      alt: string;
+      explicitWidth?: string;
+      explicitHeight?: string;
+      isPortrait: boolean;
+      portraitPair: boolean;
+    };
+
 const blogDirectory = path.join(process.cwd(), "content", "blog");
 
-export function getBlogSlugs() {
+export function getBlogSlugs(): string[] {
   if (!fs.existsSync(blogDirectory)) {
     return [];
   }
@@ -69,86 +86,115 @@ export function getBlogSlugs() {
     .map((fileName) => fileName.replace(/\.md$/i, ""));
 }
 
-export function getBlogPosts(): BlogPostMeta[] {
-  return getBlogSlugs()
-    .map((slug) => {
-      const { frontmatter, body } = parseFrontmatter(readPost(slug));
-      const postDate = getPostDate(slug, frontmatter.date);
-      const plainBody = stripTitleHeading(body);
-      const stats = estimateReadingStats(plainBody);
+/**
+ * Single-pass O(N) loader for the static site generator.
+ * Reads every Markdown file once, renders HTML + KaTeX + TOC + image metadata once,
+ * and wires prevPost / nextPost in sorted reverse-chronological order.
+ */
+export function loadAllBlogPosts(): BlogPost[] {
+  const slugs = getBlogSlugs();
 
-      return {
-        slug,
-        title: frontmatter.title || getPostTitle(body, slug),
-        excerpt: getPostExcerpt(plainBody),
-        category: resolveBlogCategory(frontmatter.category, frontmatter.tags),
-        dateIso: postDate.iso,
-        dateDisplay: postDate.display,
-        year: postDate.year,
-        readingMinutes: stats.readingMinutes,
-        charCount: stats.charCount,
-        tags: frontmatter.tags,
-        ...(frontmatter.source ? { source: frontmatter.source } : {}),
-      };
-    })
-    .sort((a, b) => {
-      const byDate = b.dateIso.localeCompare(a.dateIso);
+  const rawEntries = slugs.map((slug) => {
+    const raw = readPost(slug);
+    const { frontmatter, body } = parseFrontmatter(raw);
+    const postDate = getPostDate(slug, frontmatter.date);
+    const plainBody = stripTitleHeading(body);
+    const stats = estimateReadingStats(plainBody);
+    const rendered = markdownToHtml(plainBody);
 
-      if (byDate !== 0) {
-        return byDate;
-      }
+    return {
+      slug,
+      title: frontmatter.title || getPostTitle(body, slug),
+      excerpt: getPostExcerpt(plainBody),
+      category: resolveBlogCategory(frontmatter.category, frontmatter.tags),
+      dateIso: postDate.iso,
+      dateDisplay: postDate.display,
+      year: postDate.year,
+      readingMinutes: stats.readingMinutes,
+      charCount: stats.charCount,
+      tags: frontmatter.tags,
+      ...(frontmatter.source ? { source: frontmatter.source } : {}),
+      html: rendered.html,
+      toc: rendered.toc,
+      hasMath: rendered.hasMath,
+    };
+  });
 
-      return a.slug.localeCompare(b.slug, "en");
-    });
+  rawEntries.sort((a, b) => {
+    const byDate = b.dateIso.localeCompare(a.dateIso);
+
+    if (byDate !== 0) {
+      return byDate;
+    }
+
+    return a.slug.localeCompare(b.slug, "en");
+  });
+
+  return rawEntries.map((entry, index) => {
+    const newerPost = index > 0 ? rawEntries[index - 1] : null;
+    const olderPost =
+      index + 1 < rawEntries.length ? rawEntries[index + 1] : null;
+
+    return {
+      ...entry,
+      prevPost: olderPost
+        ? { slug: olderPost.slug, title: olderPost.title }
+        : null,
+      nextPost: newerPost
+        ? { slug: newerPost.slug, title: newerPost.title }
+        : null,
+    };
+  });
 }
 
-export function getCommandPosts(posts = getBlogPosts()): CommandPostItem[] {
+export function getCommandPosts(posts: readonly BlogPostMeta[]): CommandPostItem[] {
   return posts.map((post) => ({
     slug: post.slug,
     title: post.title,
+    categoryKey: post.category.key,
     categoryLabel: post.category.label,
     dateDisplay: post.dateDisplay,
+    tags: post.tags,
   }));
 }
 
-export function getBlogStats(posts = getBlogPosts()) {
-  const totalChars = posts.reduce((sum, post) => sum + post.charCount, 0);
+export function isHumanCaption(alt: string): boolean {
+  const trimmed = alt.trim();
 
-  return {
-    postCount: posts.length,
-    totalChars,
-  };
-}
-
-export function getBlogPost(slug: string): BlogPost {
-  const posts = getBlogPosts();
-  const currentIndex = posts.findIndex((item) => item.slug === slug);
-  const meta = currentIndex >= 0 ? posts[currentIndex] : null;
-
-  if (!meta) {
-    throw new Error(`Blog post not found: "${slug}"`);
+  if (!trimmed) {
+    return false;
   }
 
-  const { body } = parseFrontmatter(readPost(slug));
-  const rendered = markdownToHtml(stripTitleHeading(body));
-  const newerPost = currentIndex > 0 ? posts[currentIndex - 1] : null;
-  const olderPost =
-    currentIndex + 1 < posts.length ? posts[currentIndex + 1] : null;
+  if (/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(trimmed)) {
+    return false;
+  }
 
-  return {
-    ...meta,
-    html: rendered.html,
-    toc: rendered.toc,
-    prevPost: olderPost
-      ? { slug: olderPost.slug, title: olderPost.title }
-      : null,
-    nextPost: newerPost
-      ? { slug: newerPost.slug, title: newerPost.title }
-      : null,
-  };
+  if (/^[0-9a-f]{16,}(?:[._-][0-9a-z]+)*$/i.test(trimmed)) {
+    return false;
+  }
+
+  if (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(
+      trimmed,
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    /^(?:img|image|photo|pic|fig|figure|screenshot)[_\-\s]?\d+$/i.test(trimmed)
+  ) {
+    return false;
+  }
+
+  if (/^\d{4,}$/.test(trimmed)) {
+    return false;
+  }
+
+  return true;
 }
 
-function readPost(slug: string) {
+function readPost(slug: string): string {
   const safeSlug = slug.replace(/[\\/]/g, "");
   const filePath = path.join(blogDirectory, `${safeSlug}.md`);
 
@@ -221,11 +267,11 @@ function parseFrontmatter(markdown: string): {
   };
 }
 
-function stripWrappingQuotes(value: string) {
+function stripWrappingQuotes(value: string): string {
   return value.replace(/^["'](.*)["']$/, "$1").trim();
 }
 
-function splitTagText(raw: string) {
+function splitTagText(raw: string): string[] {
   return stripWrappingQuotes(raw)
     .replace(/^\[|\]$/g, "")
     .split(/[,，、]/)
@@ -233,20 +279,20 @@ function splitTagText(raw: string) {
     .filter(Boolean);
 }
 
-function stripTitleHeading(markdown: string) {
+function stripTitleHeading(markdown: string): string {
   return markdown
     .trimStart()
     .replace(/^#\s+.+(?:\r?\n|$)/, "")
     .trimStart();
 }
 
-function getPostTitle(markdown: string, fallback: string) {
+function getPostTitle(markdown: string, fallback: string): string {
   const heading = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
 
   return heading || fallback.replace(/[-_]/g, " ");
 }
 
-function getPostExcerpt(markdown: string) {
+function getPostExcerpt(markdown: string): string {
   const plainText = markdown
     .replace(/```[\s\S]*?```/g, "")
     .replace(/\$\$[\s\S]*?\$\$/g, "")
@@ -340,15 +386,25 @@ function formatPostDate(yearNum: number, monthNum: number, dayNum: number) {
   };
 }
 
-function unescapeMarkdownPunctuation(value: string) {
+function unescapeMarkdownPunctuation(value: string): string {
   return value.replace(/\\([\\`*{}\[\]()#+\-.!_~<>])/g, "$1");
 }
 
-function isSafeImageSrc(src: string) {
+function isSafeImageSrc(src: string): boolean {
   return (
     /^(https?:\/\/|\/(?!\/)|\.{0,2}\/)/i.test(src) &&
     !/[\u0000-\u001f]/.test(src)
   );
+}
+
+function isSafeHref(href: string): boolean {
+  const trimmed = href.trim();
+
+  if (!trimmed || /[\u0000-\u001f]/.test(trimmed)) {
+    return false;
+  }
+
+  return /^(https?:\/\/|mailto:|\/(?!\/)|\.{0,2}\/|#)/i.test(trimmed);
 }
 
 function readHtmlAttributes(source: string): Record<string, string> {
@@ -358,127 +414,21 @@ function readHtmlAttributes(source: string): Record<string, string> {
   let match: RegExpExecArray | null;
 
   while ((match = attributePattern.exec(source))) {
-    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
+    attributes[match[1].toLowerCase()] =
+      match[2] ?? match[3] ?? match[4] ?? "";
   }
 
   return attributes;
 }
 
-function renderImage({
-  alt = "",
-  height,
-  src,
-  width,
-}: {
-  alt?: string;
-  height?: string;
+type ParsedImageRef = {
   src: string;
+  alt: string;
   width?: string;
-}) {
-  const trimmedSrc = src.trim();
+  height?: string;
+};
 
-  if (!isSafeImageSrc(trimmedSrc)) {
-    return escapeHtml(src);
-  }
-
-  const rotationAttribute = getImageRotationAttribute(trimmedSrc);
-  const sizeAttributes = [
-    width && /^\d{1,5}$/.test(width) ? ` width="${width}"` : "",
-    height && /^\d{1,5}$/.test(height) ? ` height="${height}"` : "",
-    rotationAttribute,
-  ].join("");
-
-  return `<img src="${escapeHtml(trimmedSrc)}" alt="${escapeHtml(
-    alt,
-  )}"${sizeAttributes} loading="lazy" decoding="async" />`;
-}
-
-function renderBlockImage(source: string) {
-  return `<figure class="blog-image">${source}</figure>`;
-}
-
-function getImageRotationAttribute(src: string) {
-  const orientation = getLocalJpegOrientation(src);
-
-  return orientation && orientation >= 5 && orientation <= 8
-    ? ' data-image-rotation="quarter-turn"'
-    : "";
-}
-
-function getLocalJpegOrientation(src: string) {
-  if (!src.startsWith("/") || !/\.jpe?g$/i.test(src)) {
-    return null;
-  }
-
-  const filePath = path.join(process.cwd(), "public", src.slice(1));
-
-  if (!fs.existsSync(filePath)) {
-    return null;
-  }
-
-  const buffer = fs.readFileSync(filePath);
-
-  if (buffer.readUInt16BE(0) !== 0xffd8) {
-    return null;
-  }
-
-  let offset = 2;
-
-  while (offset + 4 < buffer.length) {
-    if (buffer[offset] !== 0xff) {
-      break;
-    }
-
-    const marker = buffer[offset + 1];
-    const length = buffer.readUInt16BE(offset + 2);
-
-    if (marker === 0xe1) {
-      return readExifOrientation(
-        buffer.subarray(offset + 4, offset + 2 + length),
-      );
-    }
-
-    offset += 2 + length;
-  }
-
-  return null;
-}
-
-function readExifOrientation(exif: Buffer) {
-  if (exif.toString("ascii", 0, 6) !== "Exif\0\0") {
-    return null;
-  }
-
-  const tiffOffset = 6;
-  const byteOrder = exif.toString("ascii", tiffOffset, tiffOffset + 2);
-  const littleEndian = byteOrder === "II";
-  const readUInt16 = littleEndian
-    ? (offset: number) => exif.readUInt16LE(offset)
-    : (offset: number) => exif.readUInt16BE(offset);
-  const readUInt32 = littleEndian
-    ? (offset: number) => exif.readUInt32LE(offset)
-    : (offset: number) => exif.readUInt32BE(offset);
-
-  if (byteOrder !== "II" && byteOrder !== "MM") {
-    return null;
-  }
-
-  const firstIfdOffset = tiffOffset + readUInt32(tiffOffset + 4);
-  const entryCount = readUInt16(firstIfdOffset);
-
-  for (let index = 0; index < entryCount; index += 1) {
-    const entryOffset = firstIfdOffset + 2 + index * 12;
-    const tag = readUInt16(entryOffset);
-
-    if (tag === 0x0112) {
-      return readUInt16(entryOffset + 8);
-    }
-  }
-
-  return null;
-}
-
-function renderHtmlImage(source: string) {
+function parseHtmlImage(source: string): ParsedImageRef | null {
   if (!/^<img\b[^>]*\/?>$/i.test(source.trim())) {
     return null;
   }
@@ -486,28 +436,38 @@ function renderHtmlImage(source: string) {
   const attributes = readHtmlAttributes(source);
 
   if (!attributes.src) {
-    return escapeHtml(source);
+    return null;
   }
 
-  return renderImage({
-    alt: attributes.alt,
+  return {
+    alt: attributes.alt ?? "",
     height: attributes.height,
     src: attributes.src,
     width: attributes.width,
-  });
+  };
 }
 
-function renderMarkdownImage(source: string) {
+function parseMarkdownImage(source: string): ParsedImageRef | null {
   const match = source.match(/^!\[([^\]]*)]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
 
   if (!match) {
     return null;
   }
 
-  return renderImage({ alt: match[1], src: match[2] });
+  return { alt: match[1], src: match[2] };
 }
 
-function buildWikilinkImage(rawTarget: string, rawAlt?: string) {
+function parseWikilinkImage(source: string): ParsedImageRef | null {
+  const match = source.match(/^!\[\[([^\]|]+)(?:\|([^\]]+))?]]$/);
+
+  if (!match) {
+    return null;
+  }
+
+  return resolveWikilinkRef(match[1], match[2]);
+}
+
+function resolveWikilinkRef(rawTarget: string, rawAlt?: string): ParsedImageRef {
   const target = rawTarget.trim();
   const encoded = target
     .split("/")
@@ -515,23 +475,78 @@ function buildWikilinkImage(rawTarget: string, rawAlt?: string) {
     .join("/");
   const fallbackAlt = path.posix.basename(target);
 
-  return renderImage({
+  return {
     alt: (rawAlt || fallbackAlt).trim(),
     src: target.startsWith("/") ? encoded : `/blog-images/${encoded}`,
-  });
+  };
 }
 
-function renderWikilinkImage(source: string) {
-  const match = source.match(/^!\[\[([^\]|]+)(?:\|([^\]]+))?]]$/);
+function renderImgTag({
+  alt = "",
+  height,
+  portrait = false,
+  portraitPair = false,
+  src,
+  width,
+}: {
+  alt?: string;
+  height?: string;
+  portrait?: boolean;
+  portraitPair?: boolean;
+  src: string;
+  width?: string;
+}): string {
+  const trimmedSrc = src.trim();
 
-  if (!match) {
-    return null;
+  if (!isSafeImageSrc(trimmedSrc)) {
+    return escapeHtml(src);
   }
 
-  return buildWikilinkImage(match[1], match[2]);
+  const meta = getImageMeta(trimmedSrc);
+  const resolvedWidth =
+    width && /^\d{1,5}$/.test(width) ? width : meta ? String(meta.width) : "";
+  const resolvedHeight =
+    height && /^\d{1,5}$/.test(height)
+      ? height
+      : meta
+        ? String(meta.height)
+        : "";
+  const isPortrait = portrait || Boolean(meta?.isPortrait);
+
+  const attrs = [
+    `src="${escapeHtml(trimmedSrc)}"`,
+    `alt="${escapeHtml(alt)}"`,
+    resolvedWidth ? `width="${resolvedWidth}"` : "",
+    resolvedHeight ? `height="${resolvedHeight}"` : "",
+    isPortrait ? 'data-portrait="true"' : "",
+    isPortrait && portraitPair ? 'data-portrait-pair="true"' : "",
+    'loading="lazy"',
+    'decoding="async"',
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return `<img ${attrs} />`;
 }
 
-function parseTableRow(line: string) {
+function renderBlockFigure(entry: Extract<BlockEntry, { kind: "image" }>): string {
+  const imgTag = renderImgTag({
+    alt: entry.alt,
+    height: entry.explicitHeight,
+    portrait: entry.isPortrait,
+    portraitPair: entry.portraitPair,
+    src: entry.src,
+    width: entry.explicitWidth,
+  });
+  const caption = isHumanCaption(entry.alt)
+    ? `<figcaption class="blog-image__caption">${escapeHtml(entry.alt.trim())}</figcaption>`
+    : "";
+
+  // Exact <figure class="blog-image"> wrapper preserved for verify_export.py contract.
+  return `<figure class="blog-image">${imgTag}${caption}</figure>`;
+}
+
+function parseTableRow(line: string): string[] | null {
   const trimmed = line.trim();
 
   if (!trimmed.includes("|")) {
@@ -566,7 +581,10 @@ function parseTableRow(line: string) {
   return cells;
 }
 
-function parseTableSeparator(line: string, expectedColumns: number) {
+function parseTableSeparator(
+  line: string,
+  expectedColumns: number,
+): Array<string | undefined> | null {
   const cells = parseTableRow(line);
 
   if (
@@ -586,31 +604,12 @@ function parseTableSeparator(line: string, expectedColumns: number) {
   });
 }
 
-function renderTable(
-  header: string[],
-  alignments: Array<string | undefined>,
-  rows: string[][],
-) {
-  const renderCell = (tag: "th" | "td", cell: string, alignment?: string) => {
-    const attr = alignment ? ` style="text-align:${alignment}"` : "";
-
-    return `<${tag}${attr}>${formatInline(cell)}</${tag}>`;
-  };
-  const headerHtml = header
-    .map((cell, index) => renderCell("th", cell, alignments[index]))
-    .join("");
-  const bodyHtml = rows
-    .map(
-      (row) =>
-        `<tr>${header.map((_, index) => renderCell("td", row[index] ?? "", alignments[index])).join("")}</tr>`,
-    )
-    .join("");
-
-  return `<div class="blog-table-wrap"><table><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
-}
-
-function markdownToHtml(markdown: string) {
-  const html: string[] = [];
+function markdownToHtml(markdown: string): {
+  html: string;
+  toc: BlogHeading[];
+  hasMath: boolean;
+} {
+  const blocks: BlockEntry[] = [];
   const toc: BlogHeading[] = [];
   const paragraph: string[] = [];
   const quoteLines: string[] = [];
@@ -621,13 +620,27 @@ function markdownToHtml(markdown: string) {
   let mathDelimiter = "";
   let mathLines: string[] = [];
   let headingIndex = 0;
+  let hasMath = false;
+
+  const renderMathTracked = (formula: string, displayMode: boolean) => {
+    hasMath = true;
+
+    return renderMath(formula, displayMode);
+  };
+
+  const formatInlineTracked = (text: string) =>
+    formatInline(text, renderMathTracked);
+
+  const pushHtml = (value: string) => {
+    blocks.push({ kind: "html", html: value });
+  };
 
   const flushParagraph = () => {
     if (paragraph.length === 0) {
       return;
     }
 
-    html.push(`<p>${formatInline(paragraph.join(" "))}</p>`);
+    pushHtml(`<p>${formatInlineTracked(paragraph.join(" "))}</p>`);
     paragraph.length = 0;
   };
 
@@ -636,8 +649,8 @@ function markdownToHtml(markdown: string) {
       return;
     }
 
-    html.push(
-      `<blockquote>${quoteLines.map((item) => `<p>${formatInline(item)}</p>`).join("")}</blockquote>`,
+    pushHtml(
+      `<blockquote>${quoteLines.map((item) => `<p>${formatInlineTracked(item)}</p>`).join("")}</blockquote>`,
     );
     quoteLines.length = 0;
   };
@@ -647,9 +660,9 @@ function markdownToHtml(markdown: string) {
       return;
     }
 
-    html.push(
+    pushHtml(
       `<${listTag}>${list
-        .map((item) => `<li>${formatInline(item)}</li>`)
+        .map((item) => `<li>${formatInlineTracked(item)}</li>`)
         .join("")}</${listTag}>`,
     );
     list.length = 0;
@@ -663,7 +676,7 @@ function markdownToHtml(markdown: string) {
   };
 
   const flushCode = () => {
-    html.push(
+    pushHtml(
       `<pre><code class="language-${escapeAttribute(codeLanguage)}">${escapeHtml(
         codeLines.join("\n"),
       )}</code></pre>`,
@@ -679,11 +692,38 @@ function markdownToHtml(markdown: string) {
       .join("\n");
 
     if (compactFormula) {
-      html.push(renderMath(compactFormula, true));
+      pushHtml(renderMathTracked(compactFormula, true));
     }
 
     mathDelimiter = "";
     mathLines = [];
+  };
+
+  const renderTable = (
+    header: string[],
+    alignments: Array<string | undefined>,
+    rows: string[][],
+  ) => {
+    const renderCell = (tag: "th" | "td", cell: string, alignment?: string) => {
+      const attr = alignment ? ` style="text-align:${alignment}"` : "";
+
+      return `<${tag}${attr}>${formatInlineTracked(cell)}</${tag}>`;
+    };
+    const headerHtml = header
+      .map((cell, index) => renderCell("th", cell, alignments[index]))
+      .join("");
+    const bodyHtml = rows
+      .map(
+        (row) =>
+          `<tr>${header
+            .map((_, index) =>
+              renderCell("td", row[index] ?? "", alignments[index]),
+            )
+            .join("")}</tr>`,
+      )
+      .join("");
+
+    return `<div class="blog-table-wrap"><table><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
   };
 
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
@@ -734,7 +774,7 @@ function markdownToHtml(markdown: string) {
 
     if (inlineDisplayMath) {
       flushBlocks();
-      html.push(renderMath(inlineDisplayMath[1], true));
+      pushHtml(renderMathTracked(inlineDisplayMath[1], true));
       continue;
     }
 
@@ -743,14 +783,31 @@ function markdownToHtml(markdown: string) {
       continue;
     }
 
-    const blockImage =
-      renderHtmlImage(trimmedLine) ??
-      renderMarkdownImage(trimmedLine) ??
-      renderWikilinkImage(trimmedLine);
+    const blockImageRef =
+      parseHtmlImage(trimmedLine) ??
+      parseMarkdownImage(trimmedLine) ??
+      parseWikilinkImage(trimmedLine);
 
-    if (blockImage) {
+    if (blockImageRef) {
       flushBlocks();
-      html.push(renderBlockImage(blockImage));
+      const meta = getImageMeta(blockImageRef.src.trim());
+      const explicitW = Number(blockImageRef.width);
+      const explicitH = Number(blockImageRef.height);
+      const isPortrait = meta
+        ? meta.isPortrait
+        : explicitW > 0 && explicitH > 0
+          ? explicitH / explicitW > 0.85
+          : false;
+
+      blocks.push({
+        kind: "image",
+        src: blockImageRef.src,
+        alt: blockImageRef.alt,
+        explicitWidth: blockImageRef.width,
+        explicitHeight: blockImageRef.height,
+        isPortrait,
+        portraitPair: false,
+      });
       continue;
     }
 
@@ -771,8 +828,8 @@ function markdownToHtml(markdown: string) {
         toc.push({ id, level, text: headingText });
       }
 
-      html.push(
-        `<h${level} id="${id}">${formatInline(heading[2])}</h${level}>`,
+      pushHtml(
+        `<h${level} id="${id}">${formatInlineTracked(heading[2])}</h${level}>`,
       );
       continue;
     }
@@ -786,7 +843,7 @@ function markdownToHtml(markdown: string) {
 
     if (horizontalRule) {
       flushBlocks();
-      html.push("<hr />");
+      pushHtml("<hr />");
       continue;
     }
 
@@ -821,7 +878,7 @@ function markdownToHtml(markdown: string) {
           lineIndex += 1;
         }
 
-        html.push(renderTable(header, alignments, rows));
+        pushHtml(renderTable(header, alignments, rows));
         continue;
       }
     }
@@ -867,44 +924,78 @@ function markdownToHtml(markdown: string) {
 
   flushBlocks();
 
+  // Pair contiguous adjacent portrait <figure class="blog-image"> runs at build time
+  // so paired portraits render side-by-side before JS executes (CLS = 0).
+  let portraitRun: Array<Extract<BlockEntry, { kind: "image" }>> = [];
+  const flushPortraitRun = () => {
+    for (let i = 0; i + 1 < portraitRun.length; i += 2) {
+      portraitRun[i].portraitPair = true;
+      portraitRun[i + 1].portraitPair = true;
+    }
+
+    portraitRun = [];
+  };
+
+  for (const block of blocks) {
+    if (block.kind === "image" && block.isPortrait) {
+      portraitRun.push(block);
+    } else {
+      flushPortraitRun();
+    }
+  }
+
+  flushPortraitRun();
+
+  const html = blocks
+    .map((block) =>
+      block.kind === "image" ? renderBlockFigure(block) : block.html,
+    )
+    .join("\n");
+
   return {
-    html: html.join("\n"),
+    html,
     toc,
+    hasMath,
   };
 }
 
-function formatInline(text: string) {
+function formatInline(
+  text: string,
+  renderMathFn: (formula: string, displayMode: boolean) => string,
+): string {
   const codeSpans: string[] = [];
   const mathSpans: string[] = [];
   const imageSpans: string[] = [];
   const textWithPlaceholders = unescapeMarkdownPunctuation(text)
-    .replace(/`([^`]+)`/g, (_, code) => {
+    .replace(/`([^`]+)`/g, (_, code: string) => {
       codeSpans.push(`<code>${escapeHtml(code)}</code>`);
 
       return `@@CODE${codeSpans.length - 1}@@`;
     })
-    .replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, src, alt) => {
-      imageSpans.push(buildWikilinkImage(src, alt));
+    .replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, src: string, alt?: string) => {
+      const ref = resolveWikilinkRef(src, alt);
+
+      imageSpans.push(renderImgTag({ alt: ref.alt, src: ref.src }));
 
       return `@@IMG${imageSpans.length - 1}@@`;
     })
-    .replace(/\$\$([^$\n]+?)\$\$/g, (_, formula) => {
-      mathSpans.push(renderMath(formula, true));
+    .replace(/\$\$([^$\n]+?)\$\$/g, (_, formula: string) => {
+      mathSpans.push(renderMathFn(formula, true));
 
       return `@@MATH${mathSpans.length - 1}@@`;
     })
-    .replace(/\\\[([\s\S]+?)\\\]/g, (_, formula) => {
-      mathSpans.push(renderMath(formula, true));
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, formula: string) => {
+      mathSpans.push(renderMathFn(formula, true));
 
       return `@@MATH${mathSpans.length - 1}@@`;
     })
-    .replace(/\\\((.+?)\\\)/g, (_, formula) => {
-      mathSpans.push(renderMath(formula, false));
+    .replace(/\\\((.+?)\\\)/g, (_, formula: string) => {
+      mathSpans.push(renderMathFn(formula, false));
 
       return `@@MATH${mathSpans.length - 1}@@`;
     })
-    .replace(/(^|[^\\$])\$([^$\n]+?)\$/g, (_, prefix, formula) => {
-      mathSpans.push(renderMath(formula, false));
+    .replace(/(^|[^\\$])\$([^$\n]+?)\$/g, (_, prefix: string, formula: string) => {
+      mathSpans.push(renderMathFn(formula, false));
 
       return `${prefix}@@MATH${mathSpans.length - 1}@@`;
     });
@@ -912,32 +1003,40 @@ function formatInline(text: string) {
   return escapeHtml(textWithPlaceholders)
     .replace(
       /!\[([^\]]*)]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-      (_, alt, src) => renderImage({ alt, src }),
+      (_, alt: string, src: string) => renderImgTag({ alt, src }),
     )
-    .replace(
-      /\[([^\]]+)]\(([^)]+)\)/g,
-      (_, label, href) =>
-        `<a href="${href}"${/^https?:\/\//i.test(href) ? ' rel="noopener noreferrer" target="_blank"' : ""}>${label}</a>`,
-    )
+    .replace(/\[([^\]]+)]\(([^)]+)\)/g, (_, label: string, href: string) => {
+      const cleanHref = href.trim();
+
+      if (!isSafeHref(cleanHref)) {
+        return label;
+      }
+
+      const external = /^https?:\/\//i.test(cleanHref)
+        ? ' rel="noopener noreferrer" target="_blank"'
+        : "";
+
+      return `<a href="${cleanHref}"${external}>${label}</a>`;
+    })
     .replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, "<u>$1</u>")
     .replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
     .replace(
       /@@IMG(\d+)@@/g,
-      (_, imageIndex) => imageSpans[Number(imageIndex)] || "",
+      (_, imageIndex: string) => imageSpans[Number(imageIndex)] || "",
     )
     .replace(
       /@@CODE(\d+)@@/g,
-      (_, codeIndex) => codeSpans[Number(codeIndex)] || "",
+      (_, codeIndex: string) => codeSpans[Number(codeIndex)] || "",
     )
     .replace(
       /@@MATH(\d+)@@/g,
-      (_, mathIndex) => mathSpans[Number(mathIndex)] || "",
+      (_, mathIndex: string) => mathSpans[Number(mathIndex)] || "",
     );
 }
 
-function renderMath(formula: string, displayMode: boolean) {
+function renderMath(formula: string, displayMode: boolean): string {
   try {
     return katex.renderToString(formula.trim(), {
       displayMode,
@@ -953,7 +1052,7 @@ function renderMath(formula: string, displayMode: boolean) {
   }
 }
 
-function plainInlineText(text: string) {
+function plainInlineText(text: string): string {
   return unescapeMarkdownPunctuation(text)
     .replace(/!\[([^\]]*)]\([^)]+\)/g, "$1")
     .replace(/\[([^\]]+)]\([^)]+\)/g, "$1")
@@ -961,7 +1060,7 @@ function plainInlineText(text: string) {
     .trim();
 }
 
-function escapeHtml(value: string) {
+function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -970,6 +1069,6 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
-function escapeAttribute(value: string) {
+function escapeAttribute(value: string): string {
   return escapeHtml(value).replace(/\s+/g, "%20");
 }

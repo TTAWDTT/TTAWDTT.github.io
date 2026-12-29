@@ -13,7 +13,7 @@ source: CNOP
 
 实验结果如下，Adam 最弱，剩下三个从优化效果来看差不多，但从优化步数来看，SGD+momentum 最优，plain SGD 次之，SPG2-style 再次。
 
-![不同优化器求解 ENSO 事件 CNOP 表现对比图](/blog-images/cnop/enso-optimizers.png)
+![不同优化器求解 ENSO 事件 CNOP 表现对比图](/blog-images/cnop/enso-optimizers.webp)
 
 ## SGD+momentum
 

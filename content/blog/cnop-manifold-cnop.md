@@ -23,19 +23,19 @@ CNOP 要在幅度约束下找让预报目标 J 最大的初始扰动 δ。但欧
 
 *注：关于为什么用DDIM inversion，在后续的Manifold-CNOP架构中会解释。假如不理解 DDIM inversion，将下面的数据当成encoder-decoder重建损失即可。*
 
-![DDIM inversion 重建误差与 Nino 3.4 对比图](/blog-images/cnop/manifold-reconstruction.png)
+![DDIM inversion 重建误差与 Nino 3.4 对比图](/blog-images/cnop/manifold-reconstruction.webp)
 
 其次是模型的生成力检验。将所有的825张真实 Dec 场取出来，从中抽取200张，随机加噪（cosine schedule）（注意这里不是DDIM inversion）到 t=780 的边际水平，随后让模型 DDIM 去噪到底，将所有还原出来的新场的分布与825张原场构成的真实分布进行对比。2a展示的就是 Nino 3.4 的分布，可以看到 mean 略有偏差，方差略大。（*哎这个我觉得算正常，一方面只抽了200张，另一方面不是从999步开始的，相当于是conditional diffusion。另外这个只是看看，之后根本不会用cosine schedule noise，只会用DDIM inversion。*）
 
 2b做了一项有意思的评测。对原始场和生成场进行二维傅里叶变换，求出平均谱，按照空间频率分档，然后逐档求比值。可以看到生成场并没有通过大幅集中在第一档从而“作弊”以谋取平均高分（个人认为1.14属于正常范围），而是花了很多预算在细节重建（高频段）上。
 
-![扩散模型生成场分布与二维傅里叶频谱比值](/blog-images/cnop/manifold-generation.png)
+![扩散模型生成场分布与二维傅里叶频谱比值](/blog-images/cnop/manifold-generation.webp)
 
 ### 原始CNOP的真实性
 
 当务之急是判断曾经我们使用原始方法优化出来的 CNOP 到底是否真实。所以做了以下实验：
 
-![原始物理约束 CNOP 与流形约束结果对比](/blog-images/cnop/manifold-authenticity.png)
+![原始物理约束 CNOP 与流形约束结果对比](/blog-images/cnop/manifold-authenticity.webp)
 
 B指的是加了流形限制后优化的结果，后续会说明该优化是如何进行的，可以先不管。
 
@@ -60,11 +60,11 @@ C是只在原始物理约束下优化的结果。需要注意的是，这里有A
 
 所以就有了以下架构：
 
-![Manifold-CNOP 潜空间扰动优化架构图](/blog-images/cnop/manifold-architecture.png)
+![Manifold-CNOP 潜空间扰动优化架构图](/blog-images/cnop/manifold-architecture.webp)
 
 可以回看这一张图了。由于偷懒没有给图编号，所以干脆再复制一遍得了：
 
-![原始物理约束 CNOP 与流形约束结果对比](/blog-images/cnop/manifold-authenticity.png)
+![原始物理约束 CNOP 与流形约束结果对比](/blog-images/cnop/manifold-authenticity.webp)
 
 可以看到，B，也就是基于该架构的方法，可以优化出CNOP。其在相同限制条件下的幅值比SGD-C要小，这是必然的，因为B的优化空间本质上是C的优化空间的子集，B相对于C多了一道“流形约束”。
 

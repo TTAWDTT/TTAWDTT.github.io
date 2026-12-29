@@ -37,7 +37,7 @@ GenFocal 便是为了在这种粗网格数据本身存在偏差的情况下做�
 
 下文按照偏差校正与细节生成两个步骤展开。
 
-![GenFocal 偏差校正与细节生成框架图](/blog-images/cnop/genfocal-framework.png)
+![GenFocal 偏差校正与细节生成框架图](/blog-images/cnop/genfocal-framework.webp)
 
 *注：此处原作者把 $y'$ 描述为latent space。这大抵是个误导。不用管。*
 
