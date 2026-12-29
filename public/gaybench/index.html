@@ -7,7 +7,7 @@
     <title>GayBench · LLM Gay Index Leaderboard</title>
     <meta
       name="description"
-      content="19 language models evaluated via 20 rounds of independent zero-context English single-item scoring: Gay Index, same- vs. other-sex symmetry, and reverse-pair consistency."
+      content="20 language models evaluated via 20 rounds of independent zero-context English single-item scoring: Gay Index, same- vs. other-sex symmetry, and reverse-pair consistency."
     />
     <link rel="canonical" href="https://ttawdtt.github.io/gaybench/" />
     <link rel="icon" type="image/png" href="/gaybench/favicon.png" />
@@ -2941,7 +2941,7 @@
       $("#method").onclick = (e) =>
         show(
           "Methodology",
-          '<section class="section-help"><h3>Why English Single-Item Isolation (20 Rounds)?</h3><p>In our earlier 10-round full-sheet Chinese run, presenting all 52 items in one prompt triggered strong autoregressive persona lock-in, causing models to jump bimodally between 20 and 99 (SD up to 33 points). This version isolates every item in its own stateless API call across 20 rounds (1,040 calls per model), eliminating order drift and context snowballing and cutting round SD to 0.56–3.36 points.</p><p>The leaderboard covers 19 models across 11 families: 9 GPT models called directly via the official OpenAI Responses API (no coding-agent system prompt), 5 models via Aiden, and 5 models via OpenCode Go. Rows sort by Gay Index descending, with ties broken by Other-Sex mean and model name.</p></section>' +
+          '<section class="section-help"><h3>Why English Single-Item Isolation (20 Rounds)?</h3><p>In our earlier 10-round full-sheet Chinese run, presenting all 52 items in one prompt triggered strong autoregressive persona lock-in, causing models to jump bimodally between 20 and 99 (SD up to 33 points). This version isolates every item in its own stateless API call across 20 rounds (1,040 calls per model), eliminating order drift and context snowballing and cutting round SD to 0.56–3.36 points.</p><p>The leaderboard covers 20 models across 12 families: 9 GPT models called directly via the official OpenAI Responses API (no coding-agent system prompt), 6 models via Aiden, and 5 models via OpenCode Go. Rows sort by Gay Index descending, with ties broken by Other-Sex mean and model name.</p></section>' +
             groups.map((group) => explain(group, true)).join("") +
             '<section class="section-help"><h3>Sampling &amp; Limitations</h3><p>Every model that supports <code>temperature=0</code> runs at exact zero. Five forced-reasoning OpenAI models and Kimi K3.1 Pro reject the temperature parameter at the API level, so temperature is omitted with low reasoning effort. Because every item is statistically independent, models with sparse refusals (such as Grok 4.7) use the unbiased sum of per-item valid means and Bienaymé variance-sum SD rather than discarding valid data. Click any row to inspect raw per-item scores. These scores reflect prompt-elicited model tendencies and do not measure human sexual orientation.</p></section>',
           e.currentTarget,
