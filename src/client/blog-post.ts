@@ -1,6 +1,5 @@
 import { bindCopy } from "./clipboard.ts";
 import { $, $$, D, attr, on } from "./dom.ts";
-import { setCollapsedHeaderTitle } from "./navbar.ts";
 import { mountReadingRail } from "./reading-rail.ts";
 
 let lbPromise: Promise<typeof import("./lightbox.ts")> | null = null;
@@ -18,27 +17,6 @@ const loadLightbox = () => {
 
 export function mountBlogPost(signal: AbortSignal): void {
   mountReadingRail(signal);
-
-  const titleEl = $("[data-article-title]");
-  const titleText = titleEl?.textContent?.trim() || "";
-
-  setCollapsedHeaderTitle(null);
-  if (titleEl && titleText) {
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!signal.aborted) {
-          setCollapsedHeaderTitle(entry.isIntersecting ? null : titleText);
-        }
-      },
-      { rootMargin: "-64px 0px 0px 0px" },
-    );
-
-    io.observe(titleEl);
-    on(signal, "abort", () => {
-      io.disconnect();
-      setCollapsedHeaderTitle(null);
-    });
-  }
 
   const content = $(".blog-content");
 

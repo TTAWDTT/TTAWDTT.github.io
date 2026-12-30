@@ -128,7 +128,32 @@ export function initRouter(onMount: PageMount) {
   }
 
   let currentPathKey = `${norm(W.location.pathname)}${W.location.search}`;
+  let histIdx =
+    history.state &&
+    typeof history.state === "object" &&
+    typeof (history.state as { __idx?: unknown }).__idx === "number"
+      ? (history.state as { __idx: number }).__idx
+      : 0;
   let scrollSaveTimer = 0;
+
+  if (
+    !history.state ||
+    typeof history.state !== "object" ||
+    typeof (history.state as { __idx?: unknown }).__idx !== "number"
+  ) {
+    try {
+      history.replaceState(
+        {
+          ...(history.state && typeof history.state === "object"
+            ? (history.state as Record<string, unknown>)
+            : {}),
+          __idx: histIdx,
+        },
+        "",
+        W.location.href,
+      );
+    } catch {}
+  }
 
   const saveScrollState = () => {
     scrollSaveTimer = 0;
@@ -238,10 +263,26 @@ export function initRouter(onMount: PageMount) {
     if (opts.push) saveScrollState();
 
     closeAnyLightbox(true);
-    closeMobileMenu();
+    closeMobileMenu(true);
     setCollapsedHeaderTitle(null);
 
-    const dir = opts.direction ?? inferDir(from, to);
+    const stateIdx =
+      !opts.push &&
+      history.state &&
+      typeof history.state === "object" &&
+      typeof (history.state as { __idx?: unknown }).__idx === "number"
+        ? (history.state as { __idx: number }).__idx
+        : null;
+    const inferred = inferDir(from, to);
+    const dir =
+      opts.direction ??
+      (stateIdx !== null && stateIdx !== histIdx
+        ? inferred === "tab-left" || inferred === "tab-right"
+          ? inferred
+          : stateIdx < histIdx
+            ? "back"
+            : "forward"
+        : inferred);
     const slug =
       opts.postSlug ??
       $("[data-article-title]", main)?.dataset.vtPost ??
@@ -282,7 +323,16 @@ export function initRouter(onMount: PageMount) {
 
         main.dataset.page = nextMain.dataset.page || "";
         main.replaceChildren(...nextMain.childNodes);
-        if (opts.push) history.pushState({ path: nextFull, scrollY: 0 }, "", nextFull);
+        if (opts.push) {
+          histIdx += 1;
+          history.pushState(
+            { path: nextFull, scrollY: 0, __idx: histIdx },
+            "",
+            nextFull,
+          );
+        } else if (stateIdx !== null) {
+          histIdx = stateIdx;
+        }
         currentPathKey = nextPathKey;
         if (u.hash) {
           const target = D.getElementById(decodeURIComponent(u.hash.slice(1)));

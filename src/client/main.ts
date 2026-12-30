@@ -52,10 +52,13 @@ const loadPalette = () => {
 
 $$("[data-cmd-open]").forEach((btn) => {
   on(btn, "pointerover", () => void loadPalette(), { once: true, passive: true });
-  on(btn, "click", () => {
+  on(btn, "click", (e) => {
+    const ev = e as MouseEvent;
     const origin = rect(btn);
 
-    void loadPalette().then((api) => api?.open(origin));
+    void loadPalette().then((api) =>
+      api?.open({ origin, keyboard: ev.detail === 0 }),
+    );
   });
 });
 
@@ -64,6 +67,6 @@ on(W, "keydown", (e) => {
 
   if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
     ev.preventDefault();
-    void loadPalette().then((api) => api?.toggle(null));
+    void loadPalette().then((api) => api?.toggle({ origin: null, keyboard: true }));
   }
 });

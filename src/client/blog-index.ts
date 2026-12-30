@@ -1,4 +1,19 @@
-import { $, $$, D, W, anim, attr, on, rect, reduced, slidePill, type PillBox } from "./dom.ts";
+import {
+  $,
+  $$,
+  D,
+  EASE,
+  W,
+  anim,
+  attr,
+  cancelAnims,
+  dur,
+  on,
+  rect,
+  reduced,
+  slidePill,
+  type PillBox,
+} from "./dom.ts";
 
 const FLIP_CUTOFF = 40;
 const rowAnims = new WeakMap<Element, Animation>();
@@ -68,9 +83,11 @@ export function mountBlogIndex(signal: AbortSignal): void {
 
   syncTab(true);
   on(W, "resize", () => syncTab(false), { passive: true, signal });
-  void D.fonts?.ready.then(() => {
-    if (!signal.aborted) syncTab(false);
-  });
+  if (D.fonts && D.fonts.status !== "loaded") {
+    void D.fonts.ready.then(() => {
+      if (!signal.aborted) syncTab(false);
+    });
+  }
   on(signal, "abort", () => {
     lastExit = Date.now();
   });
@@ -126,15 +143,29 @@ export function mountBlogIndex(signal: AbortSignal): void {
   const apply = (doFlip: boolean) => {
     const q = query.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const flip = doFlip && !reduced() && rows.length <= FLIP_CUTOFF;
+    const isReduced = reduced();
+    const flip = doFlip && !isReduced && rows.length <= FLIP_CUTOFF;
     const prevTops = new Map<string, number>();
+    const prevGroupTops = new Map<Element, number>();
+    const wasHidden = new Set<string>();
+    const wasStatusHidden = Boolean(statusEl?.hidden);
+    const wasEmptyHidden = Boolean(empty?.hidden);
     const vh = W.innerHeight;
 
     if (flip) {
+      for (const g of groups) {
+        const wm = $(".year-watermark", g);
+
+        if (wm) cancelAnims(wm);
+        if (!g.hidden) prevGroupTops.set(g, rect(g).top);
+      }
+
       for (const r of rows) {
         rowAnims.get(r.el)?.cancel();
         rowAnims.delete(r.el);
-        if (!r.el.hidden) {
+        if (r.el.hidden) {
+          wasHidden.add(r.slug);
+        } else {
           const b = rect(r.el);
 
           if (b.top < vh + 120 && b.bottom > -120) prevTops.set(r.slug, b.top);
@@ -169,7 +200,22 @@ export function mountBlogIndex(signal: AbortSignal): void {
 
     const filtered = Boolean(q || activeTag);
 
-    if (statusEl) statusEl.hidden = !filtered;
+    if (statusEl) {
+      statusEl.hidden = !filtered;
+      if (doFlip && filtered && wasStatusHidden) {
+        cancelAnims(statusEl);
+        statusEl.animate(
+          isReduced
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [
+                { opacity: 0, transform: "translate3d(0,4px,0)" },
+                { opacity: 1, transform: "translate3d(0,0,0)" },
+              ],
+          { duration: isReduced ? 150 : 180, easing: EASE },
+        );
+      }
+    }
+
     if (countEl && filtered) countEl.textContent = `匹配 ${matched} / ${rows.length} 篇`;
     if (extraTag) {
       const showExtra = Boolean(activeTag && !topTags.has(activeTag));
@@ -179,7 +225,22 @@ export function mountBlogIndex(signal: AbortSignal): void {
     }
 
     if (archive) archive.hidden = matched === 0;
-    if (empty) empty.hidden = matched > 0;
+    if (empty) {
+      empty.hidden = matched > 0;
+      if (doFlip && matched === 0 && wasEmptyHidden) {
+        cancelAnims(empty);
+        empty.animate(
+          isReduced
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [
+                { opacity: 0, transform: "translate3d(0,8px,0)" },
+                { opacity: 1, transform: "translate3d(0,0,0)" },
+              ],
+          { duration: isReduced ? 150 : 220, easing: EASE },
+        );
+      }
+    }
+
     if (emptyMsg && !matched) {
       emptyMsg.textContent = filtered ? "没有匹配的文章。" : "这个分类暂未收录文章。";
     }
@@ -189,18 +250,66 @@ export function mountBlogIndex(signal: AbortSignal): void {
     });
 
     if (flip && matched > 0 && matched <= FLIP_CUTOFF) {
+      const d = dur(360);
+      let movedAny = false;
+
+      for (const g of groups) {
+        if (g.hidden) continue;
+        const wm = $(".year-watermark", g);
+
+        if (!wm) continue;
+        const prevTop = prevGroupTops.get(g);
+
+        if (prevTop !== undefined) {
+          const dy = prevTop - rect(g).top;
+
+          if (Math.abs(dy) > 1 && Math.abs(dy) <= 420) {
+            movedAny = true;
+            anim(
+              wm,
+              [
+                { transform: `translate3d(0,${dy.toFixed(1)}px,0)` },
+                { transform: "translate3d(0,0,0)" },
+              ],
+              d,
+            );
+          }
+        } else {
+          wm.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 200,
+            easing: "ease-out",
+          });
+        }
+      }
+
+      const entering: HTMLElement[] = [];
+
       for (const r of rows) {
         if (r.el.hidden) continue;
-        const pt = prevTops.get(r.slug);
-
-        if (pt === undefined) continue;
         const b = rect(r.el);
 
         if (b.top >= vh + 120 || b.bottom <= -120) continue;
+
+        if (wasHidden.has(r.slug)) {
+          entering.push(r.el);
+          continue;
+        }
+
+        const pt = prevTops.get(r.slug);
+
+        if (pt === undefined) continue;
         const dy = pt - b.top;
 
         if (Math.abs(dy) > 1 && Math.abs(dy) <= 360) {
-          const a = anim(r.el, [{ transform: `translate3d(0,${dy}px,0)` }, { transform: "translate3d(0,0,0)" }], 260);
+          movedAny = true;
+          const a = anim(
+            r.el,
+            [
+              { transform: `translate3d(0,${dy.toFixed(1)}px,0)` },
+              { transform: "translate3d(0,0,0)" },
+            ],
+            d,
+          );
 
           rowAnims.set(r.el, a);
           a.finished.catch(() => {}).finally(() => {
@@ -208,6 +317,28 @@ export function mountBlogIndex(signal: AbortSignal): void {
           });
         }
       }
+
+      const baseDelay = movedAny ? Math.round(d * 0.42) : 0;
+
+      entering.slice(0, 8).forEach((el, i) => {
+        const a = el.animate(
+          [
+            { opacity: 0, transform: "translate3d(0,8px,0)" },
+            { opacity: 1, transform: "translate3d(0,0,0)" },
+          ],
+          {
+            duration: 180,
+            delay: baseDelay + i * 20,
+            easing: EASE,
+            fill: "backwards",
+          },
+        );
+
+        rowAnims.set(el, a);
+        a.finished.catch(() => {}).finally(() => {
+          if (rowAnims.get(el) === a) rowAnims.delete(el);
+        });
+      });
     }
   };
 

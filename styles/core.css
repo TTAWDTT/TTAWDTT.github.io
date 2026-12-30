@@ -522,11 +522,9 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
-  transform: translate3d(0, 10px, 0);
-  transition:
-    opacity 240ms var(--ease-continuity),
-    transform 280ms var(--ease-continuity),
-    color 160ms ease;
+  transform: translate3d(0, 14px, 0);
+  will-change: transform, opacity;
+  transition: color 160ms ease;
 }
 
 .header-collapsed-title::after {
@@ -544,9 +542,7 @@ html[data-has-navigated="true"] .slide-enter-content > * {
 }
 
 .header-collapsed-title--visible {
-  opacity: 0.95;
   pointer-events: auto;
-  transform: translate3d(0, 0, 0);
 }
 
 @media (max-width: 640px) {
@@ -725,8 +721,10 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   z-index: 2;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 97%, transparent);
+  background: var(--bg-elevated);
   padding: 0.6rem 1.75rem 1rem;
+  transform-origin: top right;
+  will-change: transform, opacity;
 }
 
 .site-mobile-nav ul {
@@ -1919,11 +1917,12 @@ html[data-has-navigated="true"] .slide-enter-content > * {
     overflow-y: auto;
     border: 1px solid var(--border-strong);
     border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--bg-elevated) 96%, transparent);
-    backdrop-filter: blur(14px);
+    background: var(--bg-elevated);
     box-shadow: var(--shadow-dialog);
     padding: 0.55rem;
     pointer-events: auto;
+    transform-origin: bottom right;
+    will-change: transform, opacity;
   }
 
   .mobile-toc__head {
@@ -2340,6 +2339,7 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   border: 0;
   background: var(--backdrop-dialog);
   backdrop-filter: blur(4px);
+  will-change: opacity;
 }
 
 .cmd-dialog {
@@ -2351,6 +2351,8 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   border-radius: 0.8rem;
   background: var(--bg-elevated);
   box-shadow: var(--shadow-dialog);
+  transform-origin: center center;
+  will-change: transform, opacity;
 }
 
 .cmd-input-row {
@@ -2395,13 +2397,29 @@ html[data-has-navigated="true"] .slide-enter-content > * {
 }
 
 .cmd-list {
+  position: relative;
   display: grid;
   max-height: 23rem;
   overflow-y: auto;
   padding: 0.45rem;
 }
 
+.cmd-active-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 0.45rem;
+  background: var(--bg-surface-hover);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: left top;
+  will-change: transform;
+}
+
 .cmd-group-head {
+  position: relative;
+  z-index: 1;
   padding: 0.45rem 0.72rem 0.22rem;
   color: var(--fg-muted);
   font-family: var(--font-ui);
@@ -2413,6 +2431,8 @@ html[data-has-navigated="true"] .slide-enter-content > * {
 }
 
 .cmd-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2424,12 +2444,18 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   color: var(--fg);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .cmd-item--active {
-  background: var(--bg-surface-hover);
   color: var(--fg-strong);
+}
+
+@media (forced-colors: active) {
+  .cmd-item--active {
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 .cmd-item__label {
@@ -2506,6 +2532,7 @@ html[data-has-navigated="true"] .slide-enter-content > * {
   border: 0;
   background: rgba(6, 7, 10, 0.86);
   backdrop-filter: blur(6px);
+  will-change: opacity;
 }
 
 .lightbox__stage {

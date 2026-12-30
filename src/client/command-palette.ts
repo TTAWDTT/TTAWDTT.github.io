@@ -1,4 +1,20 @@
-import { $, $$, CATS, D, W, anim, attr, closeAnyLightbox, on, rect, reduced } from "./dom.ts";
+import {
+  $,
+  $$,
+  CATS,
+  D,
+  EASE,
+  EASE_IO,
+  W,
+  anim,
+  attr,
+  cancelAnims,
+  closeAnyLightbox,
+  dur,
+  on,
+  rect,
+  reduced,
+} from "./dom.ts";
 import { getTheme, toggleTheme } from "./theme.ts";
 import type { NavDirection } from "./transition.ts";
 
@@ -147,16 +163,37 @@ function fillLabel(el: HTMLElement, text: string, toks: string[]): void {
   if (cur < text.length) el.append(text.slice(cur));
 }
 
-export type PaletteApi = {
-  open: (origin?: DOMRect | null) => void;
-  toggle: (origin?: DOMRect | null) => void;
+export type PaletteOpts = {
+  origin?: DOMRect | null;
+  keyboard?: boolean;
 };
 
+export type PaletteApi = {
+  open: (opts?: PaletteOpts) => void;
+  toggle: (opts?: PaletteOpts) => void;
+};
+
+type PillPos = { x: number; y: number; w: number; h: number };
+
 let paletteApi: PaletteApi | null = null;
+
+function originTransform(origin: DOMRect | null, target: DOMRect, fallbackY: number): string {
+  if (!origin || !origin.width || !origin.height || !target.width || !target.height) {
+    return `translate3d(0,${fallbackY}px,0) scale(0.95)`;
+  }
+
+  const dx = origin.left + origin.width / 2 - (target.left + target.width / 2);
+  const dy = origin.top + origin.height / 2 - (target.top + target.height / 2);
+  const sx = Math.max(0.28, Math.min(0.92, origin.width / target.width));
+  const sy = Math.max(0.18, Math.min(0.92, origin.height / target.height));
+
+  return `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+}
 
 export function initCommandPalette(navigate: NavFn): PaletteApi | null {
   if (paletteApi) return paletteApi;
   const overlay = $("[data-cmd-overlay]");
+  const backdrop = $("[data-cmd-close]", overlay ?? D);
   const dialog = $("[data-cmd-dialog]");
   const input = $<HTMLInputElement>("[data-cmd-input]");
   const list = $("[data-cmd-list]");
@@ -164,25 +201,155 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
 
   if (!overlay || !dialog || !input || !list) return null;
 
+  const pill = D.createElement("span");
+
+  pill.className = "cmd-active-pill";
+  attr(pill, "aria-hidden", "true");
+  attr(pill, "role", "presentation");
+
   let open = false;
+  let closing = false;
+  let epoch = 0;
   let active = 0;
   let shown: Entry[] = [];
   let btns: HTMLButtonElement[] = [];
   let restore: HTMLElement | null = null;
+  let openOrigin: DOMRect | null = null;
+  let pillPos: PillPos | null = null;
 
-  const close = (refocus = true) => {
-    if (!open) return;
-    open = false;
-    overlay.hidden = true;
-    attr(input, "aria-expanded", "false");
-    attr(input, "aria-activedescendant", null);
-    if (refocus && restore && D.contains(restore)) restore.focus();
+  const movePill = (btn: HTMLButtonElement | null, animate: boolean) => {
+    if (!btn) {
+      cancelAnims(pill);
+      pill.style.opacity = "0";
+      pillPos = null;
+
+      return;
+    }
+
+    const next: PillPos = {
+      x: btn.offsetLeft,
+      y: btn.offsetTop,
+      w: btn.offsetWidth,
+      h: btn.offsetHeight,
+    };
+
+    if (!next.w || !next.h) return;
+
+    const prev = pillPos;
+
+    cancelAnims(pill);
+    pill.style.opacity = "1";
+    pill.style.width = `${next.w}px`;
+    pill.style.height = `${next.h}px`;
+    pill.style.transform = `translate3d(${next.x}px,${next.y}px,0)`;
+    pillPos = next;
+
+    if (
+      animate &&
+      prev &&
+      !reduced() &&
+      (Math.abs(next.y - prev.y) > 1 || Math.abs(next.h - prev.h) > 1)
+    ) {
+      const sy = prev.h / Math.max(1, next.h);
+
+      pill.animate(
+        [
+          { transform: `translate3d(${prev.x}px,${prev.y}px,0) scaleY(${sy})` },
+          { transform: `translate3d(${next.x}px,${next.y}px,0) scaleY(1)` },
+        ],
+        { duration: 150, easing: EASE_IO },
+      );
+    }
   };
 
-  const setActive = (i: number, scroll: boolean) => {
+  const close = (
+    refocus = true,
+    opts?: { keyboard?: boolean; immediate?: boolean },
+  ) => {
+    if (!open && !closing) return;
+    const myEpoch = ++epoch;
+
+    open = false;
+    attr(input, "aria-expanded", "false");
+    attr(input, "aria-activedescendant", null);
+
+    let done = false;
+    let guardTimer = 0;
+
+    const finish = () => {
+      if (done || myEpoch !== epoch) return;
+      done = true;
+      if (guardTimer) W.clearTimeout(guardTimer);
+      closing = false;
+      overlay.hidden = true;
+      cancelAnims(dialog);
+      cancelAnims(backdrop);
+      if (refocus && restore && D.contains(restore)) restore.focus();
+    };
+
+    if (opts?.immediate) {
+      cancelAnims(dialog);
+      cancelAnims(backdrop);
+      finish();
+
+      return;
+    }
+
+    const cs = getComputedStyle(dialog);
+    const curTf = cs.transform && cs.transform !== "none" ? cs.transform : "translate3d(0,0,0) scale(1)";
+    const curOp = Number(cs.opacity) || 1;
+    const curBgOp = backdrop ? Number(getComputedStyle(backdrop).opacity) || 1 : 1;
+
+    cancelAnims(dialog);
+    cancelAnims(backdrop);
+    closing = true;
+
+    const d = dur(300, Boolean(opts?.keyboard));
+
+    if (reduced()) {
+      backdrop?.animate([{ opacity: curBgOp }, { opacity: 0 }], {
+        duration: 150,
+        easing: "ease-out",
+        fill: "forwards",
+      });
+      const a = dialog.animate([{ opacity: curOp }, { opacity: 0 }], {
+        duration: 150,
+        easing: "ease-out",
+        fill: "forwards",
+      });
+
+      guardTimer = W.setTimeout(finish, 260);
+      a.finished.then(finish, finish);
+
+      return;
+    }
+
+    const toTf = originTransform(openOrigin, rect(dialog), -10);
+
+    backdrop?.animate([{ opacity: curBgOp }, { opacity: 0 }], {
+      duration: Math.round(d * 0.85),
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    const a = anim(
+      dialog,
+      [
+        { opacity: curOp, transform: curTf },
+        { opacity: 0, transform: toTf },
+      ],
+      d,
+      { fill: "forwards" },
+    );
+
+    guardTimer = W.setTimeout(finish, d + 120);
+    a.finished.then(finish, finish);
+  };
+
+  const setActive = (i: number, scroll: boolean, animatePill = true) => {
     if (!btns.length) {
       active = 0;
       attr(input, "aria-activedescendant", null);
+      movePill(null, false);
 
       return;
     }
@@ -194,8 +361,11 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
       b.classList.toggle("cmd-item--active", hit);
       attr(b, "aria-selected", String(hit));
     });
-    attr(input, "aria-activedescendant", btns[active].id);
-    if (scroll) btns[active].scrollIntoView({ block: "nearest" });
+    const curBtn = btns[active];
+
+    attr(input, "aria-activedescendant", curBtn.id);
+    if (scroll) curBtn.scrollIntoView({ block: "nearest" });
+    movePill(curBtn, animatePill);
   };
 
   const runEntry = (e: Entry) => {
@@ -205,11 +375,19 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
       return;
     }
 
-    close(false);
+    close(false, { immediate: true });
     e.run();
   };
 
-  const render = () => {
+  const render = (mode: "open" | "filter" | "refresh" = "filter") => {
+    const prevTops = new Map<string, number>();
+
+    if (mode === "filter" && !reduced()) {
+      for (const b of btns) {
+        prevTops.set(b.id, rect(b).top);
+      }
+    }
+
     const posts = postsCache ?? [];
     const counts = new Map<string, number>();
 
@@ -257,7 +435,7 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
         hint: "Theme",
         kw: "dark light theme 主题 深色 浅色",
         run: () => {
-          close(false);
+          close(false, { immediate: true });
           toggleTheme();
         },
       },
@@ -278,6 +456,7 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
         ];
 
     list.textContent = "";
+    list.append(pill);
     shown = [];
     btns = [];
 
@@ -288,7 +467,7 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
       p.textContent = "没有匹配项。";
       list.append(p);
       if (countEl) countEl.textContent = "0 项";
-      setActive(0, false);
+      setActive(0, false, false);
 
       return;
     }
@@ -333,7 +512,7 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
           btn.append(h);
         }
 
-        on(btn, "mouseenter", () => setActive(i, false));
+        on(btn, "mouseenter", () => setActive(i, false, true));
         on(btn, "click", () => runEntry(e));
         btns.push(btn);
         frag.append(btn);
@@ -342,43 +521,127 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
 
     list.append(frag);
     if (countEl) countEl.textContent = `${shown.length} 项`;
-    setActive(0, false);
+    setActive(0, false, mode === "filter");
+
+    if (mode === "filter" && prevTops.size > 0 && !reduced()) {
+      for (const b of btns) {
+        const pt = prevTops.get(b.id);
+
+        if (pt !== undefined) {
+          const dy = pt - rect(b).top;
+
+          if (Math.abs(dy) > 1 && Math.abs(dy) <= 260) {
+            b.animate(
+              [
+                { transform: `translate3d(0,${dy}px,0)` },
+                { transform: "translate3d(0,0,0)" },
+              ],
+              { duration: 180, easing: EASE_IO },
+            );
+          }
+        } else {
+          b.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 140,
+            easing: "ease-out",
+          });
+        }
+      }
+    }
   };
 
-  const openDialog = (origin?: DOMRect | null) => {
+  const openDialog = (opts?: PaletteOpts) => {
     closeAnyLightbox(true);
-    restore = D.activeElement instanceof HTMLElement ? D.activeElement : null;
+    const interrupting = closing;
+    const curCs = interrupting ? getComputedStyle(dialog) : null;
+    const curTf =
+      curCs && curCs.transform && curCs.transform !== "none"
+        ? curCs.transform
+        : null;
+    const curOp = curCs ? Number(curCs.opacity) || 0 : 0;
+    const curBgOp =
+      interrupting && backdrop ? Number(getComputedStyle(backdrop).opacity) || 0 : 0;
+
+    epoch += 1;
+    closing = false;
+    cancelAnims(dialog);
+    cancelAnims(backdrop);
+
+    if (!interrupting) {
+      restore = D.activeElement instanceof HTMLElement ? D.activeElement : null;
+      openOrigin = opts?.origin ?? null;
+      input.value = "";
+      pillPos = null;
+    } else if (opts?.origin) {
+      openOrigin = opts.origin;
+    }
+
     open = true;
-    input.value = "";
     attr(input, "aria-expanded", "true");
     overlay.hidden = false;
-    render();
+    if (!interrupting) render("open");
     input.focus();
 
     if (!postsCache) {
       void loadIndex().then(() => {
-        if (open) render();
+        if (open) render("refresh");
       });
     }
 
-    if (!reduced()) {
-      const t = rect(dialog);
-      const sx = origin ? (origin.left + origin.width / 2 - (t.left + t.width / 2)) * 0.25 : 0;
-      const sy = origin ? (origin.top + origin.height / 2 - (t.top + t.height / 2)) * 0.25 : -18;
+    const d = dur(360, Boolean(opts?.keyboard));
 
-      anim(
-        dialog,
-        [
-          { opacity: 0, transform: `translate3d(${sx}px,${sy}px,0) scale(${origin ? 0.88 : 0.96})` },
-          { opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
-        ],
-        240,
-      );
+    if (reduced()) {
+      backdrop?.animate([{ opacity: curBgOp }, { opacity: 1 }], {
+        duration: 150,
+        easing: "ease-out",
+      });
+      dialog.animate([{ opacity: curOp }, { opacity: 1 }], {
+        duration: 150,
+        easing: "ease-out",
+      });
+
+      return;
+    }
+
+    const fromTf = curTf ?? originTransform(openOrigin, rect(dialog), -14);
+
+    backdrop?.animate([{ opacity: curBgOp }, { opacity: 1 }], {
+      duration: Math.round(d * 0.85),
+      easing: "ease-out",
+    });
+    anim(
+      dialog,
+      [
+        { opacity: interrupting ? curOp : 0, transform: fromTf },
+        { opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
+      ],
+      d,
+    );
+
+    if (!interrupting) {
+      const staggerBase = Math.round(d * 0.45);
+      const visibleCount = Math.min(btns.length, 8);
+
+      for (let i = 0; i < visibleCount; i += 1) {
+        btns[i].animate(
+          [
+            { opacity: 0, transform: "translate3d(0,6px,0)" },
+            { opacity: 1, transform: "translate3d(0,0,0)" },
+          ],
+          {
+            duration: 160,
+            delay: staggerBase + i * 20,
+            easing: EASE,
+            fill: "backwards",
+          },
+        );
+      }
     }
   };
 
-  $$("[data-cmd-close]", overlay).forEach((b) => on(b, "click", () => close(true)));
-  on(input, "input", render);
+  $$("[data-cmd-close]", overlay).forEach((b) =>
+    on(b, "click", () => close(true, { keyboard: false })),
+  );
+  on(input, "input", () => render("filter"));
 
   on(W, "keydown", (e) => {
     if (!open) return;
@@ -386,10 +649,10 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
 
     if (ev.key === "Escape") {
       ev.preventDefault();
-      close(true);
+      close(true, { keyboard: true });
     } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
       ev.preventDefault();
-      setActive(active + (ev.key === "ArrowDown" ? 1 : -1), true);
+      setActive(active + (ev.key === "ArrowDown" ? 1 : -1), true, true);
     } else if (ev.key === "Enter" && shown[active]) {
       ev.preventDefault();
       runEntry(shown[active]);
@@ -401,7 +664,7 @@ export function initCommandPalette(navigate: NavFn): PaletteApi | null {
 
   paletteApi = {
     open: openDialog,
-    toggle: (origin) => (open ? close(true) : openDialog(origin)),
+    toggle: (opts) => (open ? close(true, { keyboard: opts?.keyboard }) : openDialog(opts)),
   };
 
   return paletteApi;

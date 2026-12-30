@@ -1,4 +1,21 @@
-import { $, $$, D, R, W, attr, caf, on, raf, rect, reduced } from "./dom.ts";
+import {
+  $,
+  $$,
+  D,
+  EASE,
+  R,
+  W,
+  anim,
+  attr,
+  caf,
+  cancelAnims,
+  dur,
+  on,
+  raf,
+  rect,
+  reduced,
+} from "./dom.ts";
+import { setCollapsedHeaderProgress } from "./navbar.ts";
 
 type HeadingNode = {
   id: string;
@@ -17,16 +34,22 @@ export function mountReadingRail(signal: AbortSignal): void {
   if (!bar && !rail && !mob) return;
 
   const content = $(".blog-content") ?? $("article");
+  const articleTitle = $("[data-article-title]");
+  const articleTitleText = articleTitle?.textContent?.trim() || "";
   const tocNav = rail ? $("[data-toc-nav]", rail) : null;
   const pctDesktop = $("[data-reading-pct]");
   const pctMobile = $("[data-reading-pct-mobile]");
   const pctSheet = $("[data-reading-pct-sheet]");
   const mobToggle = mob ? $<HTMLButtonElement>("[data-mobile-toc-toggle]", mob) : null;
+  const mobFab = mob ? $(".mobile-toc__fab", mob) : null;
   const mobSheet = mob ? $("[data-mobile-toc-sheet]", mob) : null;
 
   let contentTop = 0;
   let scrollSpan = 1;
   let docMax = 0;
+  let titleStart = 0;
+  let titleSpan = 1;
+  let lastTitleP = -1;
   let vw = W.innerWidth;
   let navH = 0;
   let navOver = false;
@@ -37,6 +60,9 @@ export function mountReadingRail(signal: AbortSignal): void {
   let lastPct = -1;
   let lastRatio = -1;
   let fabVis = false;
+  let sheetOpen = false;
+  let sheetClosing = false;
+  let sheetEpoch = 0;
   let pFrame = 0;
   let mFrame = 0;
   let pctTimer = 0;
@@ -53,14 +79,39 @@ export function mountReadingRail(signal: AbortSignal): void {
     }
   };
 
-  const setSheet = (open: boolean, moveFocus = false) => {
-    if (!mobSheet || !mobToggle) return;
-    const wasOpen = !mobSheet.hidden;
+  const sheetOriginTf = () => {
+    if (!mobSheet || !mobFab) return "translate3d(0,12px,0) scale(0.72,0.4)";
+    const fr = rect(mobFab);
+    const sr = rect(mobSheet);
 
-    mobSheet.hidden = !open;
-    attr(mobToggle, "aria-expanded", String(open));
+    if (!fr.width || !sr.width || !sr.height) {
+      return "translate3d(0,12px,0) scale(0.72,0.4)";
+    }
+
+    const sx = Math.max(0.32, Math.min(0.78, fr.width / sr.width));
+    const sy = Math.max(0.16, Math.min(0.48, fr.height / sr.height));
+
+    return `translate3d(0,10px,0) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+  };
+
+  const setSheet = (open: boolean, moveFocus = false, immediate = false) => {
+    if (!mobSheet || !mobToggle) return;
     if (open) {
+      if (sheetOpen && !sheetClosing) return;
+      const interrupting = sheetClosing;
+      const cs = interrupting ? getComputedStyle(mobSheet) : null;
+      const curTf =
+        cs && cs.transform && cs.transform !== "none" ? cs.transform : null;
+      const curOp = cs ? Number(cs.opacity) || 0 : 0;
+
+      sheetEpoch += 1;
+      sheetClosing = false;
+      sheetOpen = true;
+      cancelAnims(mobSheet);
+      mobSheet.hidden = false;
+      attr(mobToggle, "aria-expanded", "true");
       if (pctSheet && lastPct >= 0) pctSheet.textContent = `${lastPct}%`;
+
       if (moveFocus) {
         const firstTarget =
           $<HTMLElement>(".mobile-toc__link--active", mobSheet) ??
@@ -68,9 +119,117 @@ export function mountReadingRail(signal: AbortSignal): void {
 
         firstTarget?.focus();
       }
-    } else if (wasOpen && moveFocus && mobSheet.contains(D.activeElement)) {
-      mobToggle.focus();
+
+      if (immediate) return;
+      const d = dur(380);
+
+      if (reduced()) {
+        mobSheet.animate([{ opacity: curOp }, { opacity: 1 }], {
+          duration: 150,
+          easing: "ease-out",
+        });
+
+        return;
+      }
+
+      const fromTf = curTf ?? sheetOriginTf();
+
+      anim(
+        mobSheet,
+        [
+          { opacity: interrupting ? curOp : 0, transform: fromTf },
+          { opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
+        ],
+        d,
+      );
+
+      if (!interrupting) {
+        const links = $$("[data-mobile-toc-link]", mobSheet).slice(0, 10);
+        const baseDelay = Math.round(d * 0.45);
+
+        links.forEach((lnk, i) => {
+          lnk.animate(
+            [
+              { opacity: 0, transform: "translate3d(0,6px,0)" },
+              { opacity: 1, transform: "translate3d(0,0,0)" },
+            ],
+            {
+              duration: 160,
+              delay: baseDelay + i * 25,
+              easing: EASE,
+              fill: "backwards",
+            },
+          );
+        });
+      }
+
+      return;
     }
+
+    if (!sheetOpen && !sheetClosing) return;
+    const myEpoch = ++sheetEpoch;
+    const shouldRefocus = moveFocus && mobSheet.contains(D.activeElement);
+
+    sheetOpen = false;
+    attr(mobToggle, "aria-expanded", "false");
+
+    let done = false;
+    let guardTimer = 0;
+
+    const finish = () => {
+      if (done || myEpoch !== sheetEpoch) return;
+      done = true;
+      if (guardTimer) W.clearTimeout(guardTimer);
+      sheetClosing = false;
+      mobSheet.hidden = true;
+      cancelAnims(mobSheet);
+      if (shouldRefocus) mobToggle.focus();
+    };
+
+    if (immediate) {
+      cancelAnims(mobSheet);
+      finish();
+
+      return;
+    }
+
+    const cs = getComputedStyle(mobSheet);
+    const curTf =
+      cs.transform && cs.transform !== "none"
+        ? cs.transform
+        : "translate3d(0,0,0) scale(1)";
+    const curOp = Number(cs.opacity) || 1;
+
+    cancelAnims(mobSheet);
+    sheetClosing = true;
+
+    const d = dur(300);
+
+    if (reduced()) {
+      const a = mobSheet.animate([{ opacity: curOp }, { opacity: 0 }], {
+        duration: 150,
+        easing: "ease-out",
+        fill: "forwards",
+      });
+
+      guardTimer = W.setTimeout(finish, 260);
+      a.finished.then(finish, finish);
+
+      return;
+    }
+
+    const a = anim(
+      mobSheet,
+      [
+        { opacity: curOp, transform: curTf },
+        { opacity: 0, transform: sheetOriginTf() },
+      ],
+      d,
+      { fill: "forwards" },
+    );
+
+    guardTimer = W.setTimeout(finish, d + 120);
+    a.finished.then(finish, finish);
   };
 
   const measure = () => {
@@ -87,6 +246,13 @@ export function mountReadingRail(signal: AbortSignal): void {
     } else {
       contentTop = 0;
       scrollSpan = Math.max(1, docMax);
+    }
+
+    if (articleTitle && articleTitleText) {
+      const tr = rect(articleTitle);
+
+      titleStart = Math.max(0, tr.top + sy - 76);
+      titleSpan = Math.max(48, tr.height + 24);
     }
 
     const mMap = new Map<string, HTMLAnchorElement>();
@@ -127,6 +293,15 @@ export function mountReadingRail(signal: AbortSignal): void {
     if (bar && Math.abs(ratio - lastRatio) > 0.0005) {
       lastRatio = ratio;
       bar.style.transform = `scaleX(${ratio})`;
+    }
+
+    if (articleTitle && articleTitleText) {
+      const tp = Math.min(1, Math.max(0, (y - titleStart) / titleSpan));
+
+      if (Math.abs(tp - lastTitleP) > 0.008) {
+        lastTitleP = tp;
+        setCollapsedHeaderProgress(articleTitleText, tp);
+      }
     }
 
     const pct = Math.round(ratio * 100);
@@ -207,7 +382,7 @@ export function mountReadingRail(signal: AbortSignal): void {
   );
 
   if (mobToggle && mobSheet) {
-    on(mobToggle, "click", () => setSheet(mobSheet.hidden, true), { signal });
+    on(mobToggle, "click", () => setSheet(!sheetOpen, true), { signal });
     on(
       mobSheet,
       "click",
@@ -223,7 +398,7 @@ export function mountReadingRail(signal: AbortSignal): void {
       "pointerdown",
       (e) => {
         if (
-          !mobSheet.hidden &&
+          sheetOpen &&
           mob &&
           !(e.target instanceof Element && mob.contains(e.target))
         ) {
@@ -238,7 +413,7 @@ export function mountReadingRail(signal: AbortSignal): void {
       (e) => {
         const ev = e as KeyboardEvent;
 
-        if (mobSheet.hidden) return;
+        if (!sheetOpen) return;
         if (ev.key === "Escape") {
           setSheet(false, true);
           mobToggle.focus();
@@ -282,5 +457,6 @@ export function mountReadingRail(signal: AbortSignal): void {
     if (mFrame) caf(mFrame);
     if (pctTimer) W.clearTimeout(pctTimer);
     ro?.disconnect();
+    if (articleTitleText) setCollapsedHeaderProgress(null, 0);
   });
 }
