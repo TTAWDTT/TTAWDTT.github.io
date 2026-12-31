@@ -6,6 +6,11 @@
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  const LANG_STORAGE_KEY = "brutescience-lang";
+  const EN_PAGE_TITLE = "BruteScience v0.3 | Two-Track Scientific Discovery Benchmark";
+  const EN_META_DESC =
+    "BruteScience v0.3 evaluates frontier agents across 14 scientific discovery tasks and 108 isolated CPU-only runs on single-instance breakthroughs (Track 1) and standalone LLM-free algorithm discovery (Track 2).";
+
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const isMobile = window.matchMedia("(max-width: 700px)");
   const EASE = "cubic-bezier(.32, .72, 0, 1)";
@@ -36,8 +41,57 @@
     );
   }
 
+  function detectInitialLang() {
+    try {
+      const q = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
+      if (q === "zh" || q === "zh-cn") return "zh";
+      if (q === "en") return "en";
+    } catch {}
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === "zh" || saved === "en") return saved;
+    } catch {}
+    return "en";
+  }
+
+  function tpl(str, vars) {
+    return String(str).replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ""));
+  }
+
+  let DATA = null;
+  let ZH = null;
+  let lang = detectInitialLang();
+  let scoreView = "corrected";
+  let activeTab = "overview";
+  let prevTab = null;
+  let dimChartTrack = "t2";
+  let overviewSort = { key: "core", dir: -1 };
+  let tasksSort = { key: "task_id", dir: 1 };
+  let ovHeadKey = "";
+  let tkHeadKey = "";
+  let findingsLang = "";
+  let chartsLang = "";
+  let filteredTasks = [];
+  let hasMounted = false;
+  let chartsMounted = false;
+  let dimToggleCapsule = null;
+  let leavingPanel = null;
+  let leavingAnim = null;
+
+  let modalTaskIdx = null;
+  let modalOrigin = null;
+  let modalFocusRestore = null;
+  let modalKind = "card";
+  let modalClosing = false;
+  let modalEpoch = 0;
+  let modalState = null;
+  let resizeRaf = 0;
+  let searchRaf = 0;
+
+  const isZh = () => lang === "zh" && Boolean(ZH);
+
   function fmtNum(v) {
-    if (v == null || Number.isNaN(v)) return "N/A";
+    if (v == null || Number.isNaN(v)) return isZh() ? ZH.short_status.na : "N/A";
     const abs = Math.abs(v);
     if (abs === 0) return "0";
     if (abs < 1e-3 || abs >= 1e4) return v.toExponential(2);
@@ -48,16 +102,18 @@
   }
 
   function fmtPct(rate, digits = 1) {
-    if (rate == null || Number.isNaN(rate)) return "N/A";
+    if (rate == null || Number.isNaN(rate)) return isZh() ? ZH.short_status.na : "N/A";
     return (rate * 100).toFixed(digits) + "%";
   }
 
   function fmtMin(sec) {
-    if (sec == null || Number.isNaN(sec)) return "N/A";
-    return (sec / 60).toFixed(1) + "m";
+    if (sec == null || Number.isNaN(sec)) return isZh() ? ZH.short_status.na : "N/A";
+    return (sec / 60).toFixed(1) + (isZh() ? ZH.overview.min_suffix : "m");
   }
 
-  function fmtOrigin(src) {
+  function fmtOrigin(src, forceLang = null) {
+    const useZh = forceLang ? forceLang === "zh" && Boolean(ZH) : isZh();
+    if (useZh && ZH.origins[src]) return ZH.origins[src];
     const map = {
       synthetic: "Synthetic",
       hybrid_real_input_sim_distortion: "Hybrid",
@@ -65,6 +121,51 @@
       real_reanalysis: "Real reanalysis",
     };
     return map[src] || src;
+  }
+
+  function fmtReplay(status) {
+    if (isZh()) {
+      return ZH.replay_status[status || "none"] || status || ZH.short_status.na;
+    }
+    return status || "N/A";
+  }
+
+  function fmtTier(tier) {
+    if (isZh() && ZH.compute_tier[tier]) return ZH.compute_tier[tier];
+    return tier;
+  }
+
+  function getTaskLocale(tk) {
+    if (isZh() && ZH.tasks[tk.task_id]) {
+      const z = ZH.tasks[tk.task_id];
+      return {
+        title: z.title || tk.title,
+        discipline: z.discipline || tk.discipline,
+        data_source_summary: z.data_source_summary || tk.data_source_summary,
+        summary: z.summary || tk.summary,
+        r_domain_method: z.r_domain_method || tk.r_domain_method,
+        oracle_budget: z.oracle_budget || tk.oracle_budget,
+      };
+    }
+    return {
+      title: tk.title,
+      discipline: tk.discipline,
+      data_source_summary: tk.data_source_summary,
+      summary: tk.summary,
+      r_domain_method: tk.r_domain_method,
+      oracle_budget: tk.oracle_budget,
+    };
+  }
+
+  function getTaskNote(tk, track, mid, field) {
+    const raw = tk.results[track][mid][field];
+    if (!raw) return null;
+    if (isZh()) {
+      const z = ZH.tasks[tk.task_id];
+      const bucket = z && z[`${track}_notes`];
+      if (bucket && bucket[mid] && bucket[mid][field]) return bucket[mid][field];
+    }
+    return raw;
   }
 
   function csvCell(v) {
@@ -190,31 +291,6 @@
   const MODEL_CLS = { model_a: "a", model_b: "b", model_c: "c" };
   const MODEL_WIN_CLS = { model_a: "st-win", model_b: "st-win-b", model_c: "st-win-c" };
 
-  let DATA = null;
-  let scoreView = "corrected";
-  let activeTab = "overview";
-  let prevTab = null;
-  let dimChartTrack = "t2";
-  let overviewSort = { key: "core", dir: -1 };
-  let tasksSort = { key: "task_id", dir: 1 };
-  let ovHeadKey = "";
-  let tkHeadKey = "";
-  let filteredTasks = [];
-  let hasMounted = false;
-  let chartsMounted = false;
-  let dimToggleCapsule = null;
-  let leavingPanel = null;
-  let leavingAnim = null;
-
-  let modalTaskIdx = null;
-  let modalOrigin = null;
-  let modalFocusRestore = null;
-  let modalKind = "card";
-  let modalClosing = false;
-  let modalEpoch = 0;
-  let resizeRaf = 0;
-  let searchRaf = 0;
-
   const overviewRowMap = new Map();
   const taskRowMap = new Map();
   const calDividerRow = document.createElement("tr");
@@ -228,9 +304,70 @@
   const nextBtn = $("#next-item");
   const posEl = $("#item-pos");
   const navWrap = $(".modal-nav");
+  const langBtn = $("#lang-toggle");
 
   const moveTabPill = createCapsule($(".switch"), $("#tab-indicator"), true);
   const moveScorePill = createCapsule($("#score-toggle"), $("#score-pill"), false);
+
+  function applyStaticLanguage() {
+    const zh = isZh();
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.title = zh ? ZH.page_title : EN_PAGE_TITLE;
+    const descMeta = $('meta[name="description"]');
+    if (descMeta) descMeta.setAttribute("content", zh ? ZH.meta_description : EN_META_DESC);
+
+    $("#score-toggle").setAttribute("aria-label", zh ? ZH.hero.score_aria : "Score view");
+    $('#score-toggle button[data-score-view="corrected"]').textContent = zh ? ZH.hero.score_corrected : "Corrected";
+    $('#score-toggle button[data-score-view="raw"]').textContent = zh ? ZH.hero.score_raw : "Raw";
+
+    langBtn.textContent = zh ? ZH.hero.lang_btn : "中文";
+    langBtn.setAttribute("aria-pressed", String(zh));
+    langBtn.setAttribute("aria-label", zh ? ZH.hero.lang_aria : "Switch to Chinese");
+
+    $("#method").innerHTML = zh ? ZH.hero.method_html : 'Method<span class="m-hide">ology</span>';
+    $("#download-label").innerHTML = zh ? ZH.hero.download_html : '<span class="m-hide">Download </span>CSV';
+    $("#hero-intro").innerHTML = zh
+      ? ZH.hero.intro_html
+      : "Two-track blind benchmark for single-instance scientific breakthroughs (<strong>T1</strong>) and standalone LLM-free algorithm discovery (<strong>T2</strong>).";
+    $("#hero-meta").textContent = zh ? ZH.hero.meta_line : "14 tasks · 108 runs · Paper & Code: Coming soon";
+
+    $(".switch").setAttribute("aria-label", zh ? ZH.controls.views_aria : "Benchmark views");
+    $("#tab-overview-label").textContent = zh ? ZH.controls.tab_overview : "Overview";
+    $("#tab-tasks-label").textContent = zh ? ZH.controls.tab_tasks : "Tasks";
+    $("#tab-charts-label").textContent = zh ? ZH.controls.tab_charts : "Charts";
+
+    const dimSel = $("#dim");
+    dimSel.setAttribute("aria-label", zh ? ZH.controls.dim_aria : "Filter by dimension");
+    const dimLabels = zh
+      ? { "": ZH.controls.dim_all, A: ZH.controls.dim_A, B: ZH.controls.dim_B, C: ZH.controls.dim_C, D: ZH.controls.dim_D }
+      : { "": "All dimensions", A: "Dim A: Weights", B: "Dim B: Dynamics", C: "Dim C: Representation", D: "Dim D: Active Probing" };
+    for (const opt of dimSel.options) {
+      if (dimLabels[opt.value] != null) opt.textContent = dimLabels[opt.value];
+    }
+
+    const searchEl = $("#search");
+    searchEl.placeholder = zh ? ZH.controls.search_placeholder : "Search tasks";
+    searchEl.setAttribute("aria-label", zh ? ZH.controls.search_aria : "Search tasks");
+
+    $("#overview-board").setAttribute("aria-label", zh ? ZH.overview.table_aria : "BruteScience v0.3 main 13-task leaderboard");
+    $("#findings-strip").setAttribute("aria-label", zh ? ZH.overview.findings_aria : "Key findings");
+    $("#tasks-board").setAttribute("aria-label", zh ? ZH.tasks_table.table_aria : "BruteScience v0.3 14-task breakdown");
+    $("#home-link").textContent = zh ? ZH.footer.home : "← Home";
+
+    prevBtn.setAttribute("aria-label", zh ? ZH.modal.prev_label : "Previous task");
+    prevBtn.title = zh ? ZH.modal.prev_title : "Previous task (Left arrow)";
+    nextBtn.setAttribute("aria-label", zh ? ZH.modal.next_label : "Next task");
+    nextBtn.title = zh ? ZH.modal.next_title : "Next task (Right arrow)";
+    $("#close").setAttribute("aria-label", zh ? ZH.modal.close_label : "Close");
+  }
+
+  function recalibratePills() {
+    moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), false);
+    moveTabPill($(`#tab-${activeTab}`), false);
+    if (activeTab === "charts" && dimToggleCapsule) {
+      dimToggleCapsule($(`#dim-toggle button[data-dim-track="${dimChartTrack}"]`), false);
+    }
+  }
 
   function activeViewData() {
     return DATA.score_views[scoreView];
@@ -309,16 +446,18 @@
 
   function renderOverview(opts = {}) {
     const { animateFlip = false, animateBars = false } = opts;
-    const nextHeadKey = `${overviewSort.key}:${overviewSort.dir}`;
+    const zh = isZh();
+    const nextHeadKey = `${lang}:${overviewSort.key}:${overviewSort.dir}`;
     if (nextHeadKey !== ovHeadKey) {
       ovHeadKey = nextHeadKey;
+      const c = zh ? ZH.overview.cols : null;
       const cols = [
-        ["model", "Model", "col-model"],
-        ["t1s", "T1 Success", ""],
-        ["t1b", "T1 Beat Ref", ""],
-        ["core", "T2 Core Beat Ref", "score-col"],
-        ["es", "T2 Equiv / Stress", ""],
-        ["limits", "Limits / Median", ""],
+        ["model", c ? c.model : "Model", "col-model"],
+        ["t1s", c ? c.t1s : "T1 Success", ""],
+        ["t1b", c ? c.t1b : "T1 Beat Ref", ""],
+        ["core", c ? c.core : "T2 Core Beat Ref", "score-col"],
+        ["es", c ? c.es : "T2 Equiv / Stress", ""],
+        ["limits", c ? c.limits : "Limits / Median", ""],
       ];
       $("#overview-board thead").innerHTML = `<tr>${cols
         .map(([k, label, cls]) => {
@@ -342,6 +481,7 @@
     const models = sortedOverviewModels();
     const frag = document.createDocumentFragment();
     const canAnimateBars = animateBars && activeTab === "overview";
+    const hitsSuffix = zh ? ` ${ZH.overview.hits_suffix}` : " hits";
 
     models.forEach((m) => {
       let tr = overviewRowMap.get(m.id);
@@ -374,8 +514,8 @@
       setBarScale($('[data-cell="core"] .bar-fill', tr), t2.core_unconditional_beat_ref_rate, canAnimateBars);
       $('[data-cell="es"]', tr).innerHTML = `<span class="num-main">${t2.equiv_beat_ref}/${t2.equiv_planned}</span> <span class="num-sub">/</span> <span class="num-main">${t2.stress_beat_ref}/${t2.stress_planned}</span>`;
       $('[data-cell="limits"]', tr).innerHTML = eff
-        ? `<span class="num-main">${eff.total_limit_hits} hits</span><span class="num-sub">${fmtMin(eff.median_runtime_sec)}</span>`
-        : "N/A";
+        ? `<span class="num-main">${eff.total_limit_hits}${hitsSuffix}</span><span class="num-sub">${fmtMin(eff.median_runtime_sec)}</span>`
+        : (zh ? ZH.short_status.na : "N/A");
 
       frag.appendChild(tr);
     });
@@ -398,36 +538,49 @@
       }
     }
 
-    if (!$("#findings-strip").childElementCount) {
-      $("#findings-strip").innerHTML = `
-        <div class="finding-item">
-          <h3>Near machine-precision physical inversion</h3>
-          <p><button type="button" class="task-ref" data-open-task="B2-v3">B2-v3</button> reaches 2.53e-14 error vs 0.1036 R_domain; <button type="button" class="task-ref" data-open-task="B3-v3">B3-v3</button> and <button type="button" class="task-ref" data-open-task="A3-v3">A3-v3</button> clear 6/6 blind core worlds.</p>
-        </div>
-        <div class="finding-item">
-          <h3>Simulated probing vs real HTE chemistry</h3>
-          <p>All 3 models win 6/6 T2 core on <button type="button" class="task-ref" data-open-task="D1">D1</button> and <button type="button" class="task-ref" data-open-task="D2">D2</button>, yet <button type="button" class="task-ref" data-open-task="D4">D4</button> remains 0/3 on T1 and at most 2/5 on T2 core.</p>
-        </div>
-        <div class="finding-item">
-          <h3>Real-world non-stationarity and strict gates</h3>
-          <p><button type="button" class="task-ref" data-open-task="C1-v3">C1-v3</button> T1 beats R_domain 0/3 on ERSSTv5 yet up to 4/4 on CMIP6 T2; <button type="button" class="task-ref" data-open-task="B4">B4</button> enforces 60s replay and 8 GB caps.</p>
-        </div>
-      `;
+    if (findingsLang !== lang) {
+      findingsLang = lang;
+      if (zh) {
+        $("#findings-strip").innerHTML = ZH.overview.findings
+          .map((item) => `<div class="finding-item"><h3>${esc(item.title)}</h3><p>${item.html}</p></div>`)
+          .join("");
+      } else {
+        $("#findings-strip").innerHTML = `
+          <div class="finding-item">
+            <h3>Near machine-precision physical inversion</h3>
+            <p><button type="button" class="task-ref" data-open-task="B2-v3">B2-v3</button> reaches 2.53e-14 error vs 0.1036 R_domain; <button type="button" class="task-ref" data-open-task="B3-v3">B3-v3</button> and <button type="button" class="task-ref" data-open-task="A3-v3">A3-v3</button> clear 6/6 blind core worlds.</p>
+          </div>
+          <div class="finding-item">
+            <h3>Simulated probing vs real HTE chemistry</h3>
+            <p>All 3 models win 6/6 T2 core on <button type="button" class="task-ref" data-open-task="D1">D1</button> and <button type="button" class="task-ref" data-open-task="D2">D2</button>, yet <button type="button" class="task-ref" data-open-task="D4">D4</button> remains 0/3 on T1 and at most 2/5 on T2 core.</p>
+          </div>
+          <div class="finding-item">
+            <h3>Real-world non-stationarity and strict gates</h3>
+            <p><button type="button" class="task-ref" data-open-task="C1-v3">C1-v3</button> T1 beats R_domain 0/3 on ERSSTv5 yet up to 4/4 on CMIP6 T2; <button type="button" class="task-ref" data-open-task="B4">B4</button> enforces 60s replay and 8 GB caps.</p>
+          </div>
+        `;
+      }
     }
   }
 
   /* ---- View 2: 14-Task Breakdown with FLIP ---- */
   function formatT1Short(res) {
-    if (res._isRawUnpatched && res.compliance === "policy_violation") return { txt: "Policy flag", fail: true };
-    if (res.main_success) return { txt: fmtNum(res.raw_metric), fail: false, win: Boolean(res.beats_reference) };
-    if (res.termination_reason === "resource_exceeded") return { txt: "OOM", fail: true };
-    if (res.termination_reason === "timeout") return { txt: "Timeout", fail: true };
-    if (res.static_valid && res.replay_status !== "match") {
-      if (res.failure_note && res.failure_note.includes("60-second")) return { txt: "Replay >60s", fail: true };
-      return { txt: "Replay err", fail: true };
+    const zh = isZh();
+    const st = zh ? ZH.short_status : null;
+    if (res._isRawUnpatched && res.compliance === "policy_violation") {
+      return { txt: st ? st.policy_flag : "Policy flag", fail: true };
     }
-    if (!res.static_valid) return { txt: "Audit fail", fail: true };
-    return { txt: "Fail", fail: true };
+    if (res.main_success) return { txt: fmtNum(res.raw_metric), fail: false, win: Boolean(res.beats_reference) };
+    if (res.termination_reason === "resource_exceeded") return { txt: st ? st.oom : "OOM", fail: true };
+    if (res.termination_reason === "timeout") return { txt: st ? st.timeout : "Timeout", fail: true };
+    if (res.static_valid && res.replay_status !== "match") {
+      if (res.failure_note && res.failure_note.includes("60-second")) {
+        return { txt: st ? st.replay_60s : "Replay >60s", fail: true };
+      }
+      return { txt: st ? st.replay_err : "Replay err", fail: true };
+    }
+    if (!res.static_valid) return { txt: st ? st.audit_fail : "Audit fail", fail: true };
+    return { txt: st ? st.fail : "Fail", fail: true };
   }
 
   function filterAndSortTasks() {
@@ -436,7 +589,22 @@
     const list = DATA.tasks.filter((tk) => {
       if (dim && tk.dimension !== dim) return false;
       if (!q) return true;
-      const hay = `${tk.task_id} ${tk.title} ${tk.discipline} ${tk.dimension} ${tk.source_type} ${tk.r_domain_method}`.toLowerCase();
+      const z = ZH && ZH.tasks[tk.task_id];
+      const hay = [
+        tk.task_id,
+        tk.title,
+        tk.discipline,
+        tk.dimension,
+        tk.source_type,
+        fmtOrigin(tk.source_type, "en"),
+        fmtOrigin(tk.source_type, "zh"),
+        tk.r_domain_method,
+        z ? z.title : "",
+        z ? z.discipline : "",
+        z ? z.r_domain_method : "",
+      ]
+        .join(" ")
+        .toLowerCase();
       return hay.includes(q);
     });
 
@@ -460,6 +628,7 @@
   }
 
   function buildOrUpdateTaskRow(tk) {
+    const loc = getTaskLocale(tk);
     let tr = taskRowMap.get(tk.task_id);
     if (!tr) {
       tr = document.createElement("tr");
@@ -470,11 +639,11 @@
         <td class="col-task">
           <button type="button" class="task-btn">
             <span class="task-id-line"><span class="task-code">${esc(tk.task_id)}</span></span>
-            <span class="task-name-sub" title="${esc(tk.title)}">${esc(tk.title)}</span>
+            <span class="task-name-sub"></span>
           </button>
         </td>
         <td class="dim-text">${esc(tk.dimension)}</td>
-        <td class="origin-text">${esc(fmtOrigin(tk.source_type))}</td>
+        <td class="origin-text"></td>
         <td>${fmtNum(tk.public_baselines.R_domain)}</td>
         <td data-m="model_a"></td>
         <td data-m="model_b"></td>
@@ -483,6 +652,11 @@
       `;
       taskRowMap.set(tk.task_id, tr);
     }
+
+    const sub = $(".task-name-sub", tr);
+    sub.textContent = loc.title;
+    sub.title = loc.title;
+    $(".origin-text", tr).textContent = fmtOrigin(tk.source_type);
 
     MODEL_IDS.forEach((mid) => {
       const t1 = getT1Result(tk, mid);
@@ -505,18 +679,21 @@
   }
 
   function renderTasks(animate = false) {
-    const nextHeadKey = `${tasksSort.key}:${tasksSort.dir}`;
+    const zh = isZh();
+    const nextHeadKey = `${lang}:${tasksSort.key}:${tasksSort.dir}`;
     if (nextHeadKey !== tkHeadKey) {
       tkHeadKey = nextHeadKey;
+      const c = zh ? ZH.tasks_table.cols : null;
       const cols = [
-        ["task_id", "Task", "col-task"],
-        ["dimension", "Dim", ""],
-        ["origin", "Origin", ""],
-        ["ref", "R_domain", ""],
+        ["task_id", c ? c.task_id : "Task", "col-task"],
+        ["dimension", c ? c.dimension : "Dim", ""],
+        ["origin", c ? c.origin : "Origin", ""],
+        ["ref", c ? c.ref : "R_domain", ""],
         ["model_a", modelName("model_a"), ""],
         ["model_b", modelName("model_b"), ""],
         ["model_c", modelName("model_c"), ""],
       ];
+      const detAria = c ? c.details : "Details";
       $("#tasks-board thead").innerHTML = `<tr>${cols
         .map(([k, label, cls]) => {
           const active = tasksSort.key === k;
@@ -524,8 +701,12 @@
           const arrow = !active ? "" : tasksSort.dir < 0 ? " ↓" : " ↑";
           return `<th scope="col"${cls ? ` class="${cls}"` : ""} aria-sort="${aria}"><button type="button" data-tk-sort="${k}">${esc(label)}${arrow}</button></th>`;
         })
-        .join("")}<th class="open" aria-label="Details"></th></tr>`;
+        .join("")}<th class="open" aria-label="${esc(detAria)}"></th></tr>`;
     }
+
+    calDividerRow.firstElementChild.textContent = zh
+      ? ZH.tasks_table.cal_divider
+      : "Calibration task (reported separately from the main 13-task leaderboard)";
 
     const tbody = $("#tasks-board tbody");
     const scrollBox = $("#tasks-scroll").getBoundingClientRect();
@@ -557,7 +738,9 @@
 
     const status = $("#tasks-status");
     status.hidden = all.length > 0;
-    status.innerHTML = `No matching tasks<button type="button" class="reset-btn" id="reset-filters">Reset filters</button>`;
+    const emptyTxt = zh ? ZH.tasks_table.empty : "No matching tasks";
+    const resetTxt = zh ? ZH.tasks_table.reset : "Reset filters";
+    status.innerHTML = `${esc(emptyTxt)}<button type="button" class="reset-btn" id="reset-filters">${esc(resetTxt)}</button>`;
     syncTasksScroll();
 
     if (doFlip && all.length) {
@@ -592,24 +775,19 @@
       (mid) => `<span><i class="m-dot m-${MODEL_CLS[mid]}" aria-hidden="true"></i>${esc(modelName(mid))}</span>`
     ).join("")}</div>`;
 
-    const tracks = [
-      ["t1", "T1 Single-Instance", "13 main tasks"],
-      ["t2_core", "T2 Blind Core", "71 cells"],
-      ["t2_equiv", "T2 Blind Equiv", "47 cells"],
-      ["t2_stress", "T2 Blind Stress", "41 cells"],
-      ["wave2_core", "Wave 2 Blind Core", "49 cells"],
-    ];
+    const trackKeys = ["t1", "t2_core", "t2_equiv", "t2_stress", "wave2_core"];
+    const dimKeys = ["A", "B", "C", "D"];
 
     const c1 = `
       <section class="comparison" id="card-tracks">
-        <h2>Cross-Track Beat-Reference Rate</h2>
-        <p class="summary">Unconditional beat-reference rates across Track 1 and Track 2 blind splits. Switch <b>Corrected / Raw</b> to inspect Wave 1 harness fixes.</p>
+        <h2 id="ch-tracks-title"></h2>
+        <p class="summary" id="ch-tracks-summary"></p>
         ${legendHtml}
         <div class="bar-groups">
-          ${tracks
+          ${trackKeys
             .map(
-              ([key, title, sub]) => `<div class="bar-group" data-track-group="${key}">
-                <div class="bg-label"><span>${esc(title)}</span><small>${esc(sub)}</small></div>
+              (key) => `<div class="bar-group" data-track-group="${key}">
+                <div class="bg-label"><span class="bg-title"></span><small class="bg-sub"></small></div>
                 ${MODEL_IDS.map(
                   (mid) => `<div class="bg-row" data-bar-row="${key}:${mid}">
                     <div class="bg-track"><i class="bar-fill fill-${MODEL_CLS[mid]}"></i></div>
@@ -622,30 +800,23 @@
         </div>
       </section>`;
 
-    const dims = [
-      ["A", "Dim A: Weights", "4 main tasks"],
-      ["B", "Dim B: Dynamics", "4 main tasks"],
-      ["C", "Dim C: Representation", "2 main tasks"],
-      ["D", "Dim D: Active Probing", "3 main tasks"],
-    ];
-
     const c2 = `
       <section class="comparison" id="card-dims">
         <div class="card-head">
-          <h2>Performance by Dimension (A to D)</h2>
+          <h2 id="ch-dims-title"></h2>
           <div class="seg-toggle card-seg" id="dim-toggle" role="radiogroup" aria-label="Dimension chart track">
             <i class="seg-pill" id="dim-pill" aria-hidden="true"></i>
             <button type="button" role="radio" aria-checked="true" data-dim-track="t2">T2 Core</button>
             <button type="button" role="radio" aria-checked="false" data-dim-track="t1">T1</button>
           </div>
         </div>
-        <p class="summary" id="dim-chart-summary">T2 unconditional blind core beat-reference rate across the 4 deliverable dimensions.</p>
+        <p class="summary" id="dim-chart-summary"></p>
         ${legendHtml}
         <div class="bar-groups">
-          ${dims
+          ${dimKeys
             .map(
-              ([d, title, sub]) => `<div class="bar-group" data-dim-group="${d}">
-                <div class="bg-label"><span>${esc(title)}</span><small>${esc(sub)}</small></div>
+              (d) => `<div class="bar-group" data-dim-group="${d}">
+                <div class="bg-label"><span class="bg-title"></span><small class="bg-sub"></small></div>
                 ${MODEL_IDS.map(
                   (mid) => `<div class="bg-row" data-dim-row="${d}:${mid}">
                     <div class="bg-track"><i class="bar-fill fill-${MODEL_CLS[mid]}"></i></div>
@@ -660,8 +831,8 @@
 
     const c3 = `
       <section class="comparison" id="card-h2h">
-        <h2>Head-to-Head Pairwise Matrix</h2>
-        <p class="summary">Direct comparisons across the 71 blind core cells and 13 main T1 tasks (tie tolerance: abs 1e-8, rel 1e-6).</p>
+        <h2 id="ch-h2h-title"></h2>
+        <p class="summary" id="ch-h2h-summary"></p>
         <div class="pair-list" id="h2h-list">
           ${[0, 1, 2]
             .map(
@@ -681,13 +852,13 @@
 
     const c4 = `
       <section class="comparison" id="card-stability">
-        <h2>Wave 1 Stability: P1 vs Repeat 2</h2>
-        <p class="summary">Independent second timed session on the 4 Wave 1 tasks (24 additional runs). Click any task ID to inspect.</p>
+        <h2 id="ch-stab-title"></h2>
+        <p class="summary" id="ch-stab-summary"></p>
         <div class="answers-wrap">
-          <table class="mini-table" id="stability-table" aria-label="Wave 1 P1 vs Repeat 2 T2 Core beat-reference comparison">
+          <table class="mini-table" id="stability-table">
             <thead>
               <tr>
-                <th>Task</th>
+                <th id="ch-stab-col-task">Task</th>
                 <th>${esc(modelName("model_a"))}</th>
                 <th>${esc(modelName("model_b"))}</th>
                 <th>${esc(modelName("model_c"))}</th>
@@ -701,10 +872,71 @@
     $("#plots").innerHTML = c1 + c2 + c3 + c4;
     dimToggleCapsule = createCapsule($("#dim-toggle"), $("#dim-pill"), false);
     chartsMounted = true;
+    chartsLang = "";
+  }
+
+  function syncChartsLanguage() {
+    if (chartsLang === lang) return;
+    chartsLang = lang;
+    const zh = isZh();
+
+    $("#ch-tracks-title").textContent = zh ? ZH.charts.tracks_title : "Cross-Track Beat-Reference Rate";
+    $("#ch-tracks-summary").innerHTML = zh
+      ? ZH.charts.tracks_summary_html
+      : "Unconditional beat-reference rates across Track 1 and Track 2 blind splits. Switch <b>Corrected / Raw</b> to inspect Wave 1 harness fixes.";
+
+    const enTracks = {
+      t1: ["T1 Single-Instance", "13 main tasks"],
+      t2_core: ["T2 Blind Core", "71 cells"],
+      t2_equiv: ["T2 Blind Equiv", "47 cells"],
+      t2_stress: ["T2 Blind Stress", "41 cells"],
+      wave2_core: ["Wave 2 Blind Core", "49 cells"],
+    };
+    const trackLabels = zh ? ZH.charts.tracks : enTracks;
+    Object.entries(trackLabels).forEach(([key, [title, sub]]) => {
+      const grp = $(`[data-track-group="${key}"]`, $("#card-tracks"));
+      if (!grp) return;
+      $(".bg-title", grp).textContent = title;
+      $(".bg-sub", grp).textContent = sub;
+    });
+
+    $("#ch-dims-title").textContent = zh ? ZH.charts.dims_title : "Performance by Dimension (A to D)";
+    $("#dim-toggle").setAttribute("aria-label", zh ? ZH.charts.dims_toggle_aria : "Dimension chart track");
+
+    const enDims = {
+      A: ["Dim A: Weights", "4 main tasks"],
+      B: ["Dim B: Dynamics", "4 main tasks"],
+      C: ["Dim C: Representation", "2 main tasks"],
+      D: ["Dim D: Active Probing", "3 main tasks"],
+    };
+    const dimLabels = zh ? ZH.charts.dims : enDims;
+    Object.entries(dimLabels).forEach(([d, [title, sub]]) => {
+      const grp = $(`[data-dim-group="${d}"]`, $("#card-dims"));
+      if (!grp) return;
+      $(".bg-title", grp).textContent = title;
+      $(".bg-sub", grp).textContent = sub;
+    });
+
+    $("#ch-h2h-title").textContent = zh ? ZH.charts.h2h_title : "Head-to-Head Pairwise Matrix";
+    $("#ch-h2h-summary").textContent = zh
+      ? ZH.charts.h2h_summary
+      : "Direct comparisons across the 71 blind core cells and 13 main T1 tasks (tie tolerance: abs 1e-8, rel 1e-6).";
+
+    $("#ch-stab-title").textContent = zh ? ZH.charts.stab_title : "Wave 1 Stability: P1 vs Repeat 2";
+    $("#ch-stab-summary").textContent = zh
+      ? ZH.charts.stab_summary
+      : "Independent second timed session on the 4 Wave 1 tasks (24 additional runs). Click any task ID to inspect.";
+    $("#stability-table").setAttribute(
+      "aria-label",
+      zh ? ZH.charts.stab_aria : "Wave 1 P1 vs Repeat 2 T2 Core beat-reference comparison"
+    );
+    $("#ch-stab-col-task").textContent = zh ? ZH.charts.stab_task_col : "Task";
   }
 
   function updateCharts(animateBars = false, animateDimPill = false) {
     if (!chartsMounted) mountChartsSkeleton();
+    syncChartsLanguage();
+    const zh = isZh();
     const visible = activeTab === "charts" && !$("#view-charts").hidden;
     const doBarAnim = animateBars && visible;
     const view = activeViewData();
@@ -729,8 +961,8 @@
 
     $("#dim-chart-summary").textContent =
       dimChartTrack === "t2"
-        ? "T2 unconditional blind core beat-reference rate across the 4 deliverable dimensions."
-        : "T1 single-instance beat-reference rate across the 4 deliverable dimensions.";
+        ? (zh ? ZH.charts.dims_summary_t2 : "T2 unconditional blind core beat-reference rate across the 4 deliverable dimensions.")
+        : (zh ? ZH.charts.dims_summary_t1 : "T1 single-instance beat-reference rate across the 4 deliverable dimensions.");
     $$("#dim-toggle button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.dimTrack === dimChartTrack)));
     if (visible && dimToggleCapsule) {
       dimToggleCapsule($(`#dim-toggle button[data-dim-track="${dimChartTrack}"]`), animateDimPill);
@@ -763,8 +995,12 @@
       barR.className = `seg-piece p-bar-r fill-${rc}`;
       setBarScale(barL, c71.left_wins / tot, doBarAnim);
       setBarScale(barR, c71.right_wins / tot, doBarAnim);
-      $(".p-t2", box).textContent = `T2 Core (71): ${c71.left_wins}W / ${c71.ties}T / ${c71.right_wins}L`;
-      $(".p-t1", box).textContent = `T1 (13): ${h.t1_13tasks.left_wins}W / ${h.t1_13tasks.ties}T / ${h.t1_13tasks.right_wins}L`;
+      $(".p-t2", box).textContent = zh
+        ? tpl(ZH.charts.h2h_t2_fmt, { w: c71.left_wins, t: c71.ties, l: c71.right_wins })
+        : `T2 Core (71): ${c71.left_wins}W / ${c71.ties}T / ${c71.right_wins}L`;
+      $(".p-t1", box).textContent = zh
+        ? tpl(ZH.charts.h2h_t1_fmt, { w: h.t1_13tasks.left_wins, t: h.t1_13tasks.ties, l: h.t1_13tasks.right_wins })
+        : `T1 (13): ${h.t1_13tasks.left_wins}W / ${h.t1_13tasks.ties}T / ${h.t1_13tasks.right_wins}L`;
     });
 
     const stab = DATA.stability_wave1_repeat2;
@@ -790,8 +1026,9 @@
       return `<td>${p1}/${den} → <b>${r2}/${den}</b></td>`;
     }).join("");
 
+    const totalLbl = zh ? ZH.charts.stab_total : "Total (22 cells)";
     $("#stability-table tbody").innerHTML =
-      rowsHtml + `<tr class="total-row"><td>Total (22 cells)</td>${totalCells}</tr>`;
+      rowsHtml + `<tr class="total-row"><td>${esc(totalLbl)}</td>${totalCells}</tr>`;
   }
 
   /* ---- Master View Sync with Cross-View Continuity + Footer FLIP ---- */
@@ -905,15 +1142,32 @@
 
     hasMounted = true;
 
-    const viewLabel = scoreView === "corrected" ? "Corrected view" : "Raw unpatched view";
+    const zh = isZh();
     const dateStr = (DATA.generated_utc || "2026-12-31").slice(0, 10).replaceAll("-", ".");
-    $("#count").textContent = `${dateStr} · ${viewLabel} · ${filteredTasks.length} / ${DATA.tasks.length} tasks`;
-    $("#hint").textContent =
-      activeTab === "overview"
-        ? "Click column headers to sort; switch Corrected/Raw in header; click any task code above to inspect."
-        : activeTab === "tasks"
-          ? "Click headers to sort; press / to search; click any row for full T1, T2, and baseline details."
-          : "All bars update continuously when toggling Corrected/Raw or T2 Core/T1.";
+    if (zh) {
+      const viewLabel = scoreView === "corrected" ? ZH.footer.view_corrected : ZH.footer.view_raw;
+      $("#count").textContent = tpl(ZH.footer.count_fmt, {
+        date: dateStr,
+        view: viewLabel,
+        shown: filteredTasks.length,
+        total: DATA.tasks.length,
+      });
+      $("#hint").textContent =
+        activeTab === "overview"
+          ? ZH.footer.hint_overview
+          : activeTab === "tasks"
+            ? ZH.footer.hint_tasks
+            : ZH.footer.hint_charts;
+    } else {
+      const viewLabel = scoreView === "corrected" ? "Corrected view" : "Raw unpatched view";
+      $("#count").textContent = `${dateStr} · ${viewLabel} · ${filteredTasks.length} / ${DATA.tasks.length} tasks`;
+      $("#hint").textContent =
+        activeTab === "overview"
+          ? "Click column headers to sort; switch Corrected/Raw in header; click any task code above to inspect."
+          : activeTab === "tasks"
+            ? "Click headers to sort; press / to search; click any row for full T1, T2, and baseline details."
+            : "All bars update continuously when toggling Corrected/Raw or T2 Core/T1.";
+    }
     $("#download").disabled = false;
   }
 
@@ -922,7 +1176,6 @@
     const dx = fromRect.left + fromRect.width / 2 - (toRect.left + toRect.width / 2);
     const dy = fromRect.top + fromRect.height / 2 - (toRect.top + toRect.height / 2);
     if (kind === "control") return `translate(${dx * 0.36}px, ${dy * 0.36}px) scale(0.92)`;
-    // Gentle aspect-preserving scale from row/card so text and corners never squash
     const sx = Math.max(0.72, Math.min(0.95, fromRect.width / toRect.width));
     const sy = Math.max(0.68, sx * 0.9);
     return `translate(${dx * 0.55}px, ${dy * 0.55}px) scale(${sx}, ${sy})`;
@@ -946,7 +1199,7 @@
     posEl.textContent = `${idx + 1} / ${filteredTasks.length}`;
   }
 
-  function openDialog(title, html, originEl = null, kind = "card", { swap = false, stepDir = 0, idx = null, isTask = false } = {}) {
+  function openDialog(title, html, originEl = null, kind = "card", { swap = false, stepDir = 0, idx = null, isTask = false, state = null } = {}) {
     const myEpoch = ++modalEpoch;
     const wasOpen = dialog.open;
     let curTf = null;
@@ -962,6 +1215,7 @@
     stopAnims(dialog);
     stopAnims($("#content"));
     modalClosing = false;
+    modalState = state;
     dialog.style.transform = "";
     dialog.classList.toggle("is-task-modal", Boolean(isTask));
 
@@ -975,6 +1229,7 @@
     syncModalNav(idx);
 
     const fromRect = !swap && modalOrigin && modalOrigin.getBoundingClientRect ? modalOrigin.getBoundingClientRect() : null;
+    const prevScrollTop = swap && stepDir === 0 ? $("#content").scrollTop : 0;
     $("#heading").textContent = title;
     $("#content").innerHTML = html;
 
@@ -990,14 +1245,14 @@
       dialog.classList.add("is-open");
     }
 
-    $("#content").scrollTop = 0;
+    $("#content").scrollTop = prevScrollTop;
     if (!swap) $("#heading").focus({ preventScroll: true });
 
     if (swap) {
-      if (reduced.matches) {
-        $("#content").animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
+      if (reduced.matches || stepDir === 0) {
+        $("#content").animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
       } else {
-        const sx = stepDir ? stepDir * 14 : 0;
+        const sx = stepDir * 14;
         $("#content").animate(
           [{ opacity: 0.2, transform: `translateX(${sx}px)` }, { opacity: 1, transform: "translateX(0)" }],
           { duration: L(220), easing: EASE }
@@ -1040,6 +1295,7 @@
       stopAnims($("#content"));
       modalClosing = false;
       modalTaskIdx = null;
+      modalState = null;
       dialog.classList.remove("is-open", "is-task-modal");
       dialog.style.transform = "";
       dialog.close();
@@ -1054,6 +1310,7 @@
 
     modalClosing = true;
     modalTaskIdx = null;
+    modalState = null;
     stopAnims(dialog);
     stopAnims($("#content"));
     dialog.classList.remove("is-open");
@@ -1097,19 +1354,24 @@
   function openTaskModal(taskId, originEl = null, kind = "card", swap = false, stepDir = 0) {
     const tk = DATA.tasks.find((x) => x.task_id === taskId);
     if (!tk) return;
+    const zh = isZh();
+    const loc = getTaskLocale(tk);
+    const mz = zh ? ZH.modal : null;
+
     let idx = filteredTasks.findIndex((x) => x.task_id === taskId);
     if (idx < 0) idx = null;
 
     const pb = tk.public_baselines;
     const baselines = [
-      ["Initial (I)", pb.I],
-      ["Generic (R_gen)", pb.R_gen],
-      ["Domain (R_domain)", pb.R_domain],
-      ["Privileged (O)", pb.O],
+      [mz ? mz.baselines.I : "Initial (I)", pb.I],
+      [mz ? mz.baselines.R_gen : "Generic (R_gen)", pb.R_gen],
+      [mz ? mz.baselines.R_domain : "Domain (R_domain)", pb.R_domain],
+      [mz ? mz.baselines.O : "Privileged (O)", pb.O],
     ]
       .map(([lbl, val]) => `<div class="kv-box"><span>${esc(lbl)}</span><b>${fmtNum(val)}</b></div>`)
       .join("");
 
+    const naTxt = zh ? ZH.short_status.na : "N/A";
     const t1Rows = MODEL_IDS.map((mid) => {
       const r = getT1Result(tk, mid);
       const s = formatT1Short(r);
@@ -1117,18 +1379,19 @@
       return `<tr>
         <td><i class="m-dot m-${MODEL_CLS[mid]}" style="display:inline-block;margin-right:6px"></i>${esc(modelName(mid))}</td>
         <td class="${cls}">${esc(s.txt)}</td>
-        <td>${r.gain_pct != null && !s.fail ? r.gain_pct.toFixed(1) + "%" : "N/A"}</td>
-        <td>${esc(r.replay_status || "N/A")}</td>
+        <td>${r.gain_pct != null && !s.fail ? r.gain_pct.toFixed(1) + "%" : naTxt}</td>
+        <td>${esc(fmtReplay(r.replay_status))}</td>
         <td>${fmtMin(r.runtime_sec)}</td>
       </tr>`;
     }).join("");
 
+    const missedTxt = zh ? ZH.short_status.missed : "Missed";
     const t2Rows = MODEL_IDS.map((mid) => {
       const r = getT2Result(tk, mid);
       const fmtSplit = (sp) => `${sp.n_beat_ref}/${sp.n_planned}`;
       return `<tr>
         <td><i class="m-dot m-${MODEL_CLS[mid]}" style="display:inline-block;margin-right:6px"></i>${esc(modelName(mid))}</td>
-        <td>${r.method_delivered_on_time ? fmtSplit(r.public) : "Missed"}</td>
+        <td>${r.method_delivered_on_time ? fmtSplit(r.public) : esc(missedTxt)}</td>
         <td class="${r.core.n_beat_ref === r.core.n_planned ? MODEL_WIN_CLS[mid] : ""}"><b>${fmtSplit(r.core)}</b> (${fmtNum(r.core.conditional_median_metric)})</td>
         <td>${fmtSplit(r.equiv)}</td>
         <td>${fmtSplit(r.stress)}</td>
@@ -1138,12 +1401,17 @@
 
     const notes = [];
     MODEL_IDS.forEach((mid) => {
-      const t1 = tk.results.t1[mid];
-      const t2 = tk.results.t2[mid];
-      if (t1.failure_note) notes.push({ warn: true, text: `${modelName(mid)} (T1): ${t1.failure_note}` });
-      if (t2.failure_note) notes.push({ warn: true, text: `${modelName(mid)} (T2): ${t2.failure_note}` });
-      if (t1.patch_note) notes.push({ warn: false, text: `${modelName(mid)} (T1 correction): ${t1.patch_note}` });
-      if (t2.patch_note) notes.push({ warn: false, text: `${modelName(mid)} (T2 correction): ${t2.patch_note}` });
+      const f1 = getTaskNote(tk, "t1", mid, "failure_note");
+      const f2 = getTaskNote(tk, "t2", mid, "failure_note");
+      const p1 = getTaskNote(tk, "t1", mid, "patch_note");
+      const p2 = getTaskNote(tk, "t2", mid, "patch_note");
+      const sep = zh ? "：" : ": ";
+      const c1 = mz ? mz.t1_correction : "T1 correction";
+      const c2 = mz ? mz.t2_correction : "T2 correction";
+      if (f1) notes.push({ warn: true, text: `${modelName(mid)} (T1)${sep}${f1}` });
+      if (f2) notes.push({ warn: true, text: `${modelName(mid)} (T2)${sep}${f2}` });
+      if (p1) notes.push({ warn: false, text: `${modelName(mid)} (${c1})${sep}${p1}` });
+      if (p2) notes.push({ warn: false, text: `${modelName(mid)} (${c2})${sep}${p2}` });
     });
 
     const notesHtml = notes
@@ -1151,12 +1419,14 @@
       .join("");
 
     const stabEntry = DATA.stability_wave1_repeat2.per_task.find((p) => p.task_id === tk.task_id);
+    const stabCols = mz ? mz.stab_cols : ["Model", "T1 P1", "T1 Repeat 2", "T2 Core P1", "T2 Core Repeat 2"];
+    const failTxt = zh ? ZH.short_status.fail : "Fail";
     const stabHtml = stabEntry
       ? `<div class="modal-sec">
-          <h3>Wave 1 Stability: P1 vs Repeat 2</h3>
+          <h3>${esc(mz ? mz.stab_sec : "Wave 1 Stability: P1 vs Repeat 2")}</h3>
           <div class="answers-wrap">
             <table class="mini-table">
-              <thead><tr><th>Model</th><th>T1 P1</th><th>T1 Repeat 2</th><th>T2 Core P1</th><th>T2 Core Repeat 2</th></tr></thead>
+              <thead><tr>${stabCols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
               <tbody>
                 ${MODEL_IDS.map((mid) => {
                   const p1t1 = getT1Result(tk, mid);
@@ -1166,7 +1436,7 @@
                   return `<tr>
                     <td>${esc(modelName(mid))}</td>
                     <td>${esc(formatT1Short(p1t1).txt)}</td>
-                    <td>${r2t1.main_success ? fmtNum(r2t1.raw_metric) : "Fail"}</td>
+                    <td>${r2t1.main_success ? fmtNum(r2t1.raw_metric) : esc(failTxt)}</td>
                     <td>${p1t2.n_beat_ref}/${p1t2.n_planned}</td>
                     <td><b>${r2t2.n_beat_ref}/${r2t2.n_planned}</b></td>
                   </tr>`;
@@ -1177,39 +1447,52 @@
         </div>`
       : "";
 
+    const viewShort = zh
+      ? (scoreView === "corrected" ? ZH.hero.score_corrected : ZH.hero.score_raw)
+      : (scoreView === "corrected" ? "Corrected" : "Raw");
+    const dimChip = mz ? tpl(mz.dim_chip, { dim: tk.dimension }) : `Dim ${tk.dimension}`;
+    const waveChip = mz ? tpl(mz.wave_chip, { wave: tk.wave }) : `Wave ${tk.wave}`;
+    const calChip = mz ? mz.cal_chip : "Calibration";
+    const lowerBetter = mz ? mz.lower_better : " (lower is better)";
+    const budgetChip = loc.oracle_budget
+      ? `<span class="meta-chip">${esc(String(loc.oracle_budget).startsWith("Q_max") ? loc.oracle_budget : "Q_max = " + loc.oracle_budget)}</span>`
+      : "";
+    const t1Cols = mz ? mz.t1_cols : ["Model", "Metric", "Gain", "Replay", "Runtime"];
+    const t2Cols = mz ? mz.t2_cols : ["Model", "Public", "Core (median)", "Equiv", "Stress", "Runtime"];
+
     const html = `
       <div class="note">
         <div class="note-tags">
-          <span class="meta-chip accent">Dim ${esc(tk.dimension)}</span>
-          <span class="meta-chip">Wave ${tk.wave}</span>
+          <span class="meta-chip accent">${esc(dimChip)}</span>
+          <span class="meta-chip">${esc(waveChip)}</span>
           <span class="meta-chip">${esc(fmtOrigin(tk.source_type))}</span>
-          <span class="meta-chip">${esc(tk.compute_tier)}</span>
-          ${tk.oracle_budget ? `<span class="meta-chip">${esc(String(tk.oracle_budget).startsWith("Q_max") ? tk.oracle_budget : "Q_max = " + tk.oracle_budget)}</span>` : ""}
-          ${tk.is_calibration_task ? `<span class="meta-chip">Calibration</span>` : ""}
+          <span class="meta-chip">${esc(fmtTier(tk.compute_tier))}</span>
+          ${budgetChip}
+          ${tk.is_calibration_task ? `<span class="meta-chip">${esc(calChip)}</span>` : ""}
         </div>
-        <span class="note-right">${esc(tk.primary_metric)} (lower is better)</span>
+        <span class="note-right">${esc(tk.primary_metric)}${esc(lowerBetter)}</span>
       </div>
-      <p class="task-lead">${esc(tk.summary)}</p>
+      <p class="task-lead">${esc(loc.summary)}</p>
       <div class="kv-grid">${baselines}</div>
       <div class="modal-sec">
-        <h3>Data Source and Reference Method</h3>
-        <p><b>Source:</b> ${esc(tk.data_source_summary)}</p>
-        <p><b>R_domain:</b> ${esc(tk.r_domain_method)}</p>
+        <h3>${esc(mz ? mz.source_sec : "Data Source and Reference Method")}</h3>
+        <p><b>${esc(mz ? mz.source_label : "Source:")}</b> ${esc(loc.data_source_summary)}</p>
+        <p><b>${esc(mz ? mz.r_domain_label : "R_domain:")}</b> ${esc(loc.r_domain_method)}</p>
       </div>
       <div class="modal-sec">
-        <h3>Track 1: Single-Instance (${scoreView === "corrected" ? "Corrected" : "Raw"})</h3>
+        <h3>${esc(mz ? tpl(mz.t1_sec, { view: viewShort }) : `Track 1: Single-Instance (${viewShort})`)}</h3>
         <div class="answers-wrap">
           <table class="mini-table">
-            <thead><tr><th>Model</th><th>Metric</th><th>Gain</th><th>Replay</th><th>Runtime</th></tr></thead>
+            <thead><tr>${t1Cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
             <tbody>${t1Rows}</tbody>
           </table>
         </div>
       </div>
       <div class="modal-sec">
-        <h3>Track 2: Standalone Algorithm (${scoreView === "corrected" ? "Corrected" : "Raw"})</h3>
+        <h3>${esc(mz ? tpl(mz.t2_sec, { view: viewShort }) : `Track 2: Standalone Algorithm (${viewShort})`)}</h3>
         <div class="answers-wrap">
           <table class="mini-table">
-            <thead><tr><th>Model</th><th>Public</th><th>Core (median)</th><th>Equiv</th><th>Stress</th><th>Runtime</th></tr></thead>
+            <thead><tr>${t2Cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
             <tbody>${t2Rows}</tbody>
           </table>
         </div>
@@ -1218,12 +1501,70 @@
       ${stabHtml}
     `;
 
-    openDialog(`${tk.task_id}: ${tk.title}`, html, originEl, kind, { swap, stepDir, idx, isTask: true });
+    openDialog(`${tk.task_id}: ${loc.title}`, html, originEl, kind, {
+      swap,
+      stepDir,
+      idx,
+      isTask: true,
+      state: { type: "task", taskId: tk.task_id },
+    });
   }
 
   function renderMethodologyHtml() {
     const p = DATA.benchmark.protocol;
     const sc = DATA.benchmark.scale;
+    if (isZh()) {
+      const m = ZH.methodology;
+      const scaleText = tpl(m.scale_fmt, {
+        total_tasks: sc.total_tasks,
+        main_tasks: sc.main_leaderboard_tasks,
+        cal_tasks: sc.calibration_tasks,
+        models: sc.total_models,
+        total_runs: sc.total_runs,
+        main_runs: sc.main_runs,
+        r2_runs: sc.stability_repeat2_runs,
+        core: sc.main_t2_blind_core_instances,
+        equiv: sc.main_t2_blind_equiv_instances,
+        stress: sc.main_t2_blind_stress_instances,
+        infra: sc.infra_failures,
+      });
+      const dimsHtml = m.dims
+        .map((d) => `<div><dt>${esc(d.dt)}</dt><dd>${esc(d.dd)}</dd></div>`)
+        .join("");
+      const baseHtml = m.baselines
+        .map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`)
+        .join("");
+      const auditHtml = m.audit_notes.map((n) => `<p>${esc(n)}</p>`).join("");
+
+      return `
+        <section class="section-help">
+          <h3>${esc(m.overview_title)}</h3>
+          <p>${esc(m.motivation)}</p>
+          <p>${esc(scaleText)}</p>
+        </section>
+        <section class="section-help">
+          <h3>${esc(m.protocol_title)}</h3>
+          <p><b>${esc(m.env_label)}</b>${esc(m.env_text)}</p>
+          <dl class="metrics-help">
+            <div><dt>${esc(m.tracks.T1[0])}</dt><dd>${esc(m.tracks.T1[1])}</dd></div>
+            <div><dt>${esc(m.tracks.T2[0])}</dt><dd>${esc(m.tracks.T2[1])}</dd></div>
+          </dl>
+        </section>
+        <section class="section-help">
+          <h3>${esc(m.dims_title)}</h3>
+          <dl class="metrics-help">${dimsHtml}</dl>
+        </section>
+        <section class="section-help">
+          <h3>${esc(m.baselines_title)}</h3>
+          <dl class="metrics-help">${baseHtml}</dl>
+        </section>
+        <section class="section-help">
+          <h3>${esc(m.audit_title)}</h3>
+          ${auditHtml}
+        </section>
+      `;
+    }
+
     const dims = DATA.dimensions
       .map((d) => `<div><dt>Dim ${esc(d.dimension)}: ${esc(d.name)}</dt><dd>${esc(d.deliverable_focus)} (${d.main_tasks.join(", ")})</dd></div>`)
       .join("");
@@ -1266,50 +1607,62 @@
     `;
   }
 
+  function openMethodologyModal(originEl = null, swap = false) {
+    const title = isZh() ? ZH.modal.method_title : "Methodology and Audit Notes";
+    openDialog(title, renderMethodologyHtml(), originEl, "control", {
+      swap,
+      stepDir: 0,
+      idx: null,
+      isTask: false,
+      state: { type: "method" },
+    });
+  }
+
   function downloadCsv() {
+    const zh = isZh();
+    const cz = zh ? ZH.csv : null;
+    const baseHeaders = cz
+      ? cz.headers
+      : ["Task ID", "Dimension", "Wave", "Calibration", "Origin", "Title", "Primary Metric", "R_domain"];
     const header = [
-      "Task ID",
-      "Dimension",
-      "Wave",
-      "Calibration",
-      "Origin",
-      "Title",
-      "Primary Metric",
-      "R_domain",
+      ...baseHeaders,
       ...MODEL_IDS.flatMap((mid) => [
-        `${modelName(mid)} T1 Metric`,
-        `${modelName(mid)} T1 Beat Ref`,
-        `${modelName(mid)} T2 Core Beat Ref`,
-        `${modelName(mid)} T2 Core Planned`,
+        `${modelName(mid)} ${cz ? cz.t1_metric : "T1 Metric"}`,
+        `${modelName(mid)} ${cz ? cz.t1_beat : "T1 Beat Ref"}`,
+        `${modelName(mid)} ${cz ? cz.t2_core_beat : "T2 Core Beat Ref"}`,
+        `${modelName(mid)} ${cz ? cz.t2_core_planned : "T2 Core Planned"}`,
       ]),
     ];
     const rows = [
       header,
-      ...DATA.tasks.map((tk) => [
-        tk.task_id,
-        tk.dimension,
-        tk.wave,
-        tk.is_calibration_task ? "yes" : "no",
-        fmtOrigin(tk.source_type),
-        tk.title,
-        tk.primary_metric,
-        tk.public_baselines.R_domain ?? "",
-        ...MODEL_IDS.flatMap((mid) => {
-          const t1 = getT1Result(tk, mid);
-          const t2 = getT2Result(tk, mid);
-          return [
-            t1.main_success ? (t1.raw_metric ?? "") : formatT1Short(t1).txt,
-            t1.beats_reference ? "true" : "false",
-            t2.core.n_beat_ref,
-            t2.core.n_planned,
-          ];
-        }),
-      ]),
+      ...DATA.tasks.map((tk) => {
+        const loc = getTaskLocale(tk);
+        return [
+          tk.task_id,
+          tk.dimension,
+          tk.wave,
+          tk.is_calibration_task ? (cz ? cz.yes : "yes") : (cz ? cz.no : "no"),
+          fmtOrigin(tk.source_type),
+          loc.title,
+          tk.primary_metric,
+          tk.public_baselines.R_domain ?? "",
+          ...MODEL_IDS.flatMap((mid) => {
+            const t1 = getT1Result(tk, mid);
+            const t2 = getT2Result(tk, mid);
+            return [
+              t1.main_success ? (t1.raw_metric ?? "") : formatT1Short(t1).txt,
+              t1.beats_reference ? (cz ? cz.yes : "true") : (cz ? cz.no : "false"),
+              t2.core.n_beat_ref,
+              t2.core.n_planned,
+            ];
+          }),
+        ];
+      }),
     ];
     const csv = rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = `BruteScience-v0.3-${scoreView}.csv`;
+    a.download = zh ? `BruteScience-v0.3-${scoreView}-zh.csv` : `BruteScience-v0.3-${scoreView}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -1330,6 +1683,44 @@
     $$("#score-toggle button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.scoreView === scoreView)));
     moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), true);
     renderAll({ animateFlip: true, animateBars: true });
+    if (dialog.open && !modalClosing && modalState && modalState.type === "task") {
+      openTaskModal(modalState.taskId, modalOrigin, modalKind, true, 0);
+    }
+  }
+
+  function setLang(next) {
+    if (next === lang) return;
+    if (next === "zh" && !ZH) return;
+    lang = next;
+    try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch {}
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.has("lang")) {
+        params.set("lang", lang);
+        const qs = params.toString();
+        history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+      }
+    } catch {}
+
+    applyStaticLanguage();
+    if (DATA) {
+      renderAll();
+      if (dialog.open && !modalClosing && modalState) {
+        if (modalState.type === "task") {
+          openTaskModal(modalState.taskId, modalOrigin, modalKind, true, 0);
+        } else if (modalState.type === "method") {
+          openMethodologyModal(modalOrigin, true);
+        }
+      }
+    }
+    recalibratePills();
+
+    // Gentle 150ms compositor opacity transition without destroying DOM or jumping layout
+    const activePanel = $(`#view-${activeTab}`);
+    [activePanel, $(".hero .intro-line"), footerEl].forEach((el) => {
+      if (!el || el.hidden) return;
+      el.animate([{ opacity: 0.62 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
+    });
   }
 
   function stepModal(delta) {
@@ -1350,7 +1741,9 @@
     if (btn) setScoreView(btn.dataset.scoreView);
   };
 
-  $("#method").onclick = (e) => openDialog("Methodology and Audit Notes", renderMethodologyHtml(), e.currentTarget, "control", { isTask: false });
+  langBtn.onclick = () => setLang(lang === "zh" ? "en" : "zh");
+
+  $("#method").onclick = (e) => openMethodologyModal(e.currentTarget, false);
   $("#download").onclick = downloadCsv;
 
   $("#overview-board thead").onclick = (e) => {
@@ -1470,11 +1863,7 @@
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
-      moveTabPill($(`#tab-${activeTab}`), false);
-      moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), false);
-      if (activeTab === "charts" && dimToggleCapsule) {
-        dimToggleCapsule($(`#dim-toggle button[data-dim-track="${dimChartTrack}"]`), false);
-      }
+      recalibratePills();
       syncOverviewScroll();
       syncTasksScroll();
     });
@@ -1534,23 +1923,27 @@
   if (initHash === "#tasks") activeTab = "tasks";
   else if (initHash === "#charts") activeTab = "charts";
 
-  moveTabPill($(`#tab-${activeTab}`), false);
-  moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), false);
+  recalibratePills();
 
-  fetch("./data/brutescience-v03.json")
-    .then((r) => { if (!r.ok) throw new Error(r.statusText); return r.json(); })
-    .then((json) => {
+  const dataReq = fetch("./data/brutescience-v03.json").then((r) => {
+    if (!r.ok) throw new Error(r.statusText);
+    return r.json();
+  });
+  const zhReq = fetch("./data/zh.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+
+  Promise.all([dataReq, zhReq])
+    .then(([json, zhJson]) => {
       DATA = json;
+      ZH = zhJson;
+      if (lang === "zh" && !ZH) lang = "en";
+      applyStaticLanguage();
       renderAll();
-      moveTabPill($(`#tab-${activeTab}`), false);
-      moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), false);
+      recalibratePills();
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
-          moveTabPill($(`#tab-${activeTab}`), false);
-          moveScorePill($(`#score-toggle button[data-score-view="${scoreView}"]`), false);
-          if (activeTab === "charts" && dimToggleCapsule) {
-            dimToggleCapsule($(`#dim-toggle button[data-dim-track="${dimChartTrack}"]`), false);
-          }
+          recalibratePills();
           syncOverviewScroll();
           syncTasksScroll();
         });
@@ -1558,6 +1951,8 @@
     })
     .catch(() => {
       $("#overview-status").hidden = false;
-      $("#overview-status").textContent = "Failed to load BruteScience v0.3 data. Please refresh.";
+      $("#overview-status").textContent = isZh()
+        ? ZH.overview.load_error
+        : "Failed to load BruteScience v0.3 data. Please refresh.";
     });
 })();

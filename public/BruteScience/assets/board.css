@@ -23,9 +23,9 @@
   --teal-pale: #e6f5f1;
   --amber-pale: #fef3c7;
   --rose-pale: #fce7eb;
-  --display: "Fredoka", "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
-  --sans: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
-  --num: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+  --display: "Fredoka", "Nunito", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --sans: "Nunito", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --num: "Nunito", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
@@ -163,6 +163,11 @@ h1 .brute {
 }
 .hero .primary:hover { background: #fff; color: #1a1630; }
 #method { gap: 0; }
+#lang-toggle {
+  min-width: 54px;
+  justify-content: center;
+  padding: 0 12px;
+}
 
 /* Shared sliding capsule segmented toggles (mode g) */
 .seg-toggle {
@@ -886,7 +891,7 @@ dialog h2 {
 .metrics-help { margin: 8px 0 0; }
 .metrics-help > div {
   display: grid;
-  grid-template-columns: 128px 1fr;
+  grid-template-columns: 146px 1fr;
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
@@ -919,6 +924,7 @@ dialog h2 {
   h1 { font-size: 26px; }
   .actions { gap: 6px; width: 100%; flex-wrap: wrap; }
   .action { padding: 0 10px; font-size: 12px; height: 34px; }
+  #lang-toggle { min-width: 44px; padding: 0 10px; }
   .action .m-hide, .primary svg { display: none; }
   .seg-toggle { height: 34px; }
   .seg-toggle button { height: 26px; padding: 0 10px; font-size: 12px; }

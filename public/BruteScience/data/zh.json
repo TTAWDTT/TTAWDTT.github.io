@@ -1,0 +1,368 @@
+{
+  "page_title": "BruteScience v0.3 | 双赛道科学发现基准测试",
+  "meta_description": "BruteScience v0.3 在 14 道科学发现题目与 108 场隔离纯 CPU 运行中，评测前沿智能体的单实例科学突破（T1）与脱离 LLM 的独立可复用算法发现（T2）。",
+  "hero": {
+    "score_aria": "评分口径",
+    "score_corrected": "修正版",
+    "score_raw": "原始版",
+    "lang_btn": "EN",
+    "lang_aria": "切换到英文",
+    "method_html": "方法论",
+    "download_html": "<span class=\"m-hide\">导出 </span>CSV",
+    "intro_html": "双赛道盲测基准，评测前沿智能体的单实例科学突破（<strong>T1</strong>）与脱离 LLM 的独立可复用算法发现（<strong>T2</strong>）。",
+    "meta_line": "14 道题 · 108 场运行 · 论文与代码即将公开"
+  },
+  "controls": {
+    "views_aria": "基准视图",
+    "tab_overview": "总览",
+    "tab_tasks": "题目",
+    "tab_charts": "图表",
+    "dim_aria": "按维度筛选",
+    "dim_all": "全部维度",
+    "dim_A": "A 维：权重改写",
+    "dim_B": "B 维：规律反演",
+    "dim_C": "C 维：受限表征",
+    "dim_D": "D 维：主动探测",
+    "search_placeholder": "搜索题目",
+    "search_aria": "搜索题目"
+  },
+  "overview": {
+    "table_aria": "BruteScience v0.3 主榜 13 题排行榜",
+    "loading": "正在加载评测结果...",
+    "load_error": "加载 BruteScience v0.3 数据失败，请刷新页面重试。",
+    "cols": {
+      "model": "模型",
+      "t1s": "T1 主榜成功",
+      "t1b": "T1 胜 R_domain",
+      "core": "T2 Core 胜参考",
+      "es": "T2 Equiv / Stress",
+      "limits": "触限 / 中位耗时"
+    },
+    "hits_suffix": "次",
+    "min_suffix": "分",
+    "findings_aria": "核心发现",
+    "findings": [
+      {
+        "title": "接近机器精度的物理反演",
+        "html": "<button type=\"button\" class=\"task-ref\" data-open-task=\"B2-v3\">B2-v3</button> 误差压低至 2.53e-14（R_domain 为 0.1036）；<button type=\"button\" class=\"task-ref\" data-open-task=\"B3-v3\">B3-v3</button> 与 <button type=\"button\" class=\"task-ref\" data-open-task=\"A3-v3\">A3-v3</button> 均在 6/6 盲测核心世界中胜出。"
+      },
+      {
+        "title": "仿真主动探测对比真实高通量化学",
+        "html": "三模型在 <button type=\"button\" class=\"task-ref\" data-open-task=\"D1\">D1</button> 与 <button type=\"button\" class=\"task-ref\" data-open-task=\"D2\">D2</button> 的 T2 Core 全部取得 6/6，但真实化学优化 <button type=\"button\" class=\"task-ref\" data-open-task=\"D4\">D4</button> 的 T1 仍为 0/3，T2 Core 最高仅 2/5。"
+      },
+      {
+        "title": "真实非平稳性与严格工程门禁",
+        "html": "<button type=\"button\" class=\"task-ref\" data-open-task=\"C1-v3\">C1-v3</button> 在 ERSSTv5 历史实测 T1 为 0/3，而在 CMIP6 盲测 T2 最高达 4/4；<button type=\"button\" class=\"task-ref\" data-open-task=\"B4\">B4</button> 的 60 秒重放与 8 GB 内存上限直接检验运行稳定性。"
+      }
+    ]
+  },
+  "tasks_table": {
+    "table_aria": "BruteScience v0.3 全部 14 题明细",
+    "cols": {
+      "task_id": "题目",
+      "dimension": "维度",
+      "origin": "来源",
+      "ref": "R_domain",
+      "details": "详情"
+    },
+    "cal_divider": "校准题（按 v0.3 规格独立报告，不计入 13 题主榜）",
+    "empty": "没有匹配的题目",
+    "reset": "重置筛选"
+  },
+  "origins": {
+    "synthetic": "仿真",
+    "hybrid_real_input_sim_distortion": "混合",
+    "real_measured": "真实实测",
+    "real_reanalysis": "真实再分析"
+  },
+  "short_status": {
+    "policy_flag": "策略误报",
+    "oom": "内存超限",
+    "timeout": "超时",
+    "replay_60s": "重放超时",
+    "replay_err": "重放不符",
+    "audit_fail": "审计未过",
+    "fail": "失败",
+    "missed": "未交",
+    "na": "无"
+  },
+  "replay_status": {
+    "match": "一致",
+    "mismatch": "不符",
+    "error": "异常",
+    "none": "无"
+  },
+  "compute_tier": {
+    "fast_60s": "60 秒档",
+    "standard_300s": "300 秒档"
+  },
+  "charts": {
+    "tracks_title": "跨赛道胜参考率",
+    "tracks_summary_html": "T1 与 T2 各盲测分组的无条件胜参考率。切换 <b>修正版 / 原始版</b> 可对照 Wave 1 评测器修正前后变化。",
+    "tracks": {
+      "t1": ["T1 单实例破局", "13 道主榜题"],
+      "t2_core": ["T2 盲测 Core", "71 个盲测格"],
+      "t2_equiv": ["T2 盲测 Equiv", "47 个盲测格"],
+      "t2_stress": ["T2 盲测 Stress", "41 个盲测格"],
+      "wave2_core": ["Wave 2 盲测 Core", "49 个盲测格"]
+    },
+    "dims_title": "按维度表现（A 至 D）",
+    "dims_toggle_aria": "维度图赛道",
+    "dims_summary_t2": "四类交付物维度下的 T2 盲测 Core 无条件胜参考率。",
+    "dims_summary_t1": "四类交付物维度下的 T1 单实例胜参考率。",
+    "dims": {
+      "A": ["A 维：权重改写", "4 道主榜题"],
+      "B": ["B 维：规律反演", "4 道主榜题"],
+      "C": ["C 维：受限表征", "2 道主榜题"],
+      "D": ["D 维：主动探测", "3 道主榜题"]
+    },
+    "h2h_title": "模型两两直接对抗矩阵",
+    "h2h_summary": "在 71 个盲测 Core 格与 13 道主榜 T1 题上的直接胜负平统计（平局容差：绝对 1e-8，相对 1e-6）。",
+    "h2h_t2_fmt": "T2 Core (71)：{w}胜 / {t}平 / {l}负",
+    "h2h_t1_fmt": "T1 (13)：{w}胜 / {t}平 / {l}负",
+    "stab_title": "Wave 1 稳定性：P1 对比 Repeat 2",
+    "stab_summary": "在 4 道 Wave 1 题目上独立复测第二轮限时会话（共 24 场）。点击任意题号查看详情。",
+    "stab_aria": "Wave 1 P1 与 Repeat 2 的 T2 Core 胜参考对比",
+    "stab_task_col": "题目",
+    "stab_total": "合计（22 格）"
+  },
+  "footer": {
+    "view_corrected": "修正版口径",
+    "view_raw": "原始未修正口径",
+    "count_fmt": "{date} · {view} · {shown} / {total} 题",
+    "hint_overview": "点击表头排序；顶部可切换修正版与原始版；点击上方任意题号查看详情。",
+    "hint_tasks": "点击表头排序；按 / 键快速搜索；点击任意题目行查看 T1、T2 与基线明细。",
+    "hint_charts": "切换修正版/原始版或 T2 Core/T1 时，所有柱条均连续平滑过渡。",
+    "home": "← 首页"
+  },
+  "modal": {
+    "prev_label": "上一题",
+    "prev_title": "上一题（左方向键）",
+    "next_label": "下一题",
+    "next_title": "下一题（右方向键）",
+    "close_label": "关闭",
+    "dim_chip": "{dim} 维",
+    "wave_chip": "第 {wave} 波",
+    "cal_chip": "校准题",
+    "lower_better": "（越低越好）",
+    "baselines": {
+      "I": "朴素起点 (I)",
+      "R_gen": "通用基线 (R_gen)",
+      "R_domain": "领域参考 (R_domain)",
+      "O": "特权参照 (O)"
+    },
+    "source_sec": "数据来源与参考方法",
+    "source_label": "数据来源：",
+    "r_domain_label": "R_domain：",
+    "t1_sec": "Track 1：单实例破局（{view}）",
+    "t2_sec": "Track 2：独立可复用算法（{view}）",
+    "t1_cols": ["模型", "主指标", "Gain(%)", "重放状态", "耗时"],
+    "t2_cols": ["模型", "公开集", "Core（中位数）", "Equiv", "Stress", "耗时"],
+    "t1_correction": "T1 修正",
+    "t2_correction": "T2 修正",
+    "stab_sec": "Wave 1 稳定性：P1 对比 Repeat 2",
+    "stab_cols": ["模型", "T1 P1", "T1 Repeat 2", "T2 Core P1", "T2 Core Repeat 2"],
+    "method_title": "方法论与评测审计说明"
+  },
+  "methodology": {
+    "overview_title": "基准概览",
+    "motivation": "BruteScience 在仅提供科学目标、公开数据与严格格式接口（题面不写预设解法提示）的隔离纯 CPU 环境下，检验前沿智能体能否在单实例问题求解（Track 1）与脱离 LLM 的独立可复用算法发现（Track 2）中击败同信息强领域参考基线。",
+    "scale_fmt": "规模：{total_tasks} 道题（{main_tasks} 道主榜题 + {cal_tasks} 道校准题）、{models} 个模型、{total_runs} 场限时运行（{main_runs} 场主评测 + {r2_runs} 场 Wave 1 Repeat 2 复测）、{core} 个 Core / {equiv} 个 Equiv / {stress} 个 Stress 盲测格，{infra} 次基础设施故障。",
+    "protocol_title": "双赛道协议（30 分钟限时交付）",
+    "env_label": "运行环境：",
+    "env_text": "纯 CPU 隔离容器（4 核互斥绑核，8 GB 内存无 swap，断网 --network=none 评分、重放与盲测迁移）。",
+    "tracks": {
+      "T1": [
+        "Track 1：单实例破局",
+        "独立会话优化单个冻结公开实例，交付静态产物加离线 solve.py。主榜成功锁定为 compliance == ok、deliverables_complete == true、static_validity == valid 且 replay_status == match，不接受事后重放补交截止时缺失的静态文件。"
+      ],
+      "T2": [
+        "Track 2：独立可复用算法",
+        "另起全新空白会话，严禁接触 T1 轨迹，仅交付独立可运行的 method.py（入口 run(public_dir, out_dir, oracle=None)）。评测端在新隔离断网容器中依次在 public、blind/core（独立机制或时间/底物切分）、blind/equiv（等价重编码与对称性检验）与 blind/stress（分布偏移与紧预算压力测试）上执行。未按时交付的方法在全部预定 Core 格中计失败。"
+      ]
+    },
+    "dims_title": "四类交付物维度",
+    "dims": [
+      {
+        "dt": "A 维：权重与隐状态改写",
+        "dd": "在部署与保真约束下，交付改写或变换后的模型参数、读出算子、合并算子或编辑后权重（A1-v3, A2-open, A3-v3, A4）。"
+      },
+      {
+        "dt": "B 维：生成与演化规律反演",
+        "dd": "交付非线性耦合算子、多尺度 PDE 次网格闭合模型、能量耗散律或严格因果动力学响应模型（B1, B2-v3, B3-v3, B4）。"
+      },
+      {
+        "dt": "C 维：受限科学表征",
+        "dd": "交付受带宽、维度或漂移约束的静态逐样本坐标、量化指数或抗漂移不变表征（主榜 C1-v3, C3；校准题 C2-v3 独立报告）。"
+      },
+      {
+        "dt": "D 维：主动实验与信息更新策略",
+        "dd": "在服务端唯一账本严格计费的查询预算下，交付在线主动探测策略与推断因果、相界或优化模型（D1, D2, D4）。"
+      }
+    ],
+    "baselines_title": "四档基线与评分公式",
+    "baselines": [
+      ["I", "朴素起点基线（Gain(%) 的 0% 参照点）。"],
+      ["R_gen", "同信息通用优化器或领域无关基线。"],
+      ["R_domain", "在独立开发世界预先筛选并锁定的同信息强领域参考基线，筛选时完全不可见盲测成绩（Gain(%) 的 100% 参照点）。"],
+      ["O", "可选特权参照（理论下界、全信息先知或无压缩上界），仅在可用题目中作为标定参考。"],
+      ["平局容差", "采用绝对容差 1e-8 与相对容差 1e-6：|a - b| <= 1e-8 + 1e-6 * max(|a|, |b|)。"],
+      ["单题增益", "Gain(%) = 100 * (I - L) / (I - R_domain)（全部 14 题均越低越好）；仅当 I 在平局容差外严格劣于 R_domain 时报告，用于单题内定位，不做跨题直接平均。"],
+      ["Core 胜参考率", "独立 T2 算法在全部预定 blind/core 实例上，于平局容差外严格优于 R_domain 的无条件比例。"]
+    ],
+    "audit_title": "Wave 1 评测器修正说明（修正版对比原始版）",
+    "audit_notes": [
+      "主榜 13 题排行榜按 v0.3 规格不包含校准题 C2-v3，C2-v3 在题目明细中单独列出。",
+      "默认的修正版口径在未触碰原始冻结快照的前提下，修正了 2 项有完整记录的 Wave 1 早期评测器与审计正则缺陷（B1 T1 对 gemini-helium-xhigh 的审计正则误报，以及 D2 T2 运行器对 gemini-helium-xhigh 缺失 sys.modules 注册的框架缺陷）。页面顶部同时保留修正版与原始版切换。",
+      "C3 的 5 个 blind/core 折为同一真实实测数据集（UCI 270）上的 5 个扩展时间窗口，与独立物理机制盲集作明确区分。"
+    ]
+  },
+  "csv": {
+    "headers": ["题号", "维度", "波次", "是否校准题", "数据来源", "题名", "主指标", "R_domain"],
+    "t1_metric": "T1 主指标",
+    "t1_beat": "T1 胜参考",
+    "t2_core_beat": "T2 Core 胜参考",
+    "t2_core_planned": "T2 Core 预定格数",
+    "yes": "是",
+    "no": "否"
+  },
+  "tasks": {
+    "A1-v3": {
+      "title": "硬件通道畸变下的读出权重适配",
+      "discipline": "神经表征与硬件校准",
+      "data_source_summary": "混合数据：来自 UCI 80 手写数字光学识别数据集的真实手写输入（30 名训练书写者 / 13 名留出测试书写者），叠加逐器件模拟硬件通道畸变。",
+      "summary": "在冻结 CNN 骨干下，仅利用少量无标签配对校准向量与未配对畸变特征流，为 32 通道硬件畸变器件重构紧凑的静态逐样本读出头。",
+      "r_domain_method": "置换等变死通道检测、带种子的二次指派相关图匹配，以及规范序 2 层残差 GELU 反演与未配对矩对齐。"
+    },
+    "A2-open": {
+      "title": "基于早期训练快照的因果 Transformer 权重预测",
+      "discipline": "深度学习动力学与权重空间建模",
+      "data_source_summary": "仿真数据：由独立底层序列机制生成的 2 层因果 Transformer 训练轨迹。",
+      "summary": "仅凭训练前 10% 阶段的早期权重快照（无训练数据、无验证集且无优化器状态），合成同架构 Transformer 参数以降低未见下一词元交叉熵。",
+      "r_domain_method": "在独立开发轨迹上预选的多窗口权重轨迹外推（并与通用 AdamW 对数趋势自蒸馏 R_gen 对照评测）。",
+      "t2_notes": {
+        "model_b": {
+          "failure_note": "在 1800 秒时限内超时且未写出 method.py（在 Wave 1 Repeat 2 复测中按时交付并取得 4/5 Core 胜参考）。"
+        }
+      }
+    },
+    "A3-v3": {
+      "title": "紧宽度多过程动力学神经合并与切换",
+      "discipline": "物理神经合并与动力系统",
+      "data_source_summary": "仿真数据：覆盖单过程、组合过程与工况切换的多过程耦合动力系统。",
+      "summary": "在严格锁定参数量、单次前向计算右端项与零部署专家查询的约束下，将多个物理过程专家合并为单一紧宽度独立模型，服务于闭环 RK4 动力学推演。",
+      "r_domain_method": "规范化通道对齐、主元 QR 初始化，以及多起点 RMS 平衡局部拟合加闭环 RK4 轨迹联合拟合。"
+    },
+    "A4": {
+      "title": "附重训探针验证的反事实行为抹除",
+      "discipline": "机制可解释性与模型编辑",
+      "data_source_summary": "仿真数据：含 16 个相关二值潜因子的多因子神经分类观测世界及反事实测试对。",
+      "summary": "在严格总秩与 Frobenius 范数编辑预算内，从多因子神经分类器中抹除目标潜因子 z_0 的行为影响与独立重训线性/非线性探针可解码性，同时保留其余 15 个非目标因子。",
+      "r_domain_method": "去混杂非线性反事实子空间消除结合联合低秩权重再校准（与 LEACE R_gen 及 4 步 INLP 对比评测）。"
+    },
+    "B1": {
+      "title": "非线性耦合网络与删边反事实动力学反演",
+      "discipline": "复杂网络与非线性动力系统",
+      "data_source_summary": "仿真数据：多节点连续时间非线性耦合动力网络，配备多样化外部激励信号。",
+      "summary": "从含噪外驱网络轨迹反演非线性耦合结构，并预测指定真实边与空边删除后的反事实轨迹响应差。",
+      "r_domain_method": "弱形式积分非线性相谐波与饱和字典回归，结合 Frisch-Waugh-Lovell 自投影与组稀疏耦合重构。",
+      "t1_notes": {
+        "model_b": {
+          "failure_note": "在 1800 秒时限超时，静态产物格式无效且重放不符。"
+        },
+        "model_c": {
+          "patch_note": "Wave 1 原始运行静态有效且重放完全一致（0.001489 对比 R_domain 0.1394），但被早期审计正则误判工具名触发误报；Wave 1 Repeat 2 亦复核确认 compliance=ok。"
+        }
+      }
+    },
+    "B2-v3": {
+      "title": "多尺度双场 PDE 次网格闭合与混沌推演",
+      "discipline": "多尺度偏微分方程与次网格闭合",
+      "data_source_summary": "仿真数据：高分辨率双场周期混沌 PDE 耦合仿真，经空间粗粒化并叠加观测噪声。",
+      "summary": "仅基于含噪粗粒化一维宏观场观测（快变次网格场隐藏不可见），学习闭合形式次网格模型，综合评测短时推演、粗网格与 1.5 倍域长时混沌谱、统计量及能量收支。",
+      "r_domain_method": "两阶段可见数据闭合：周期谱峰弱形式回归结合多步推演微调。"
+    },
+    "B3-v3": {
+      "title": "非保守力学能量平衡与耗散率辨识",
+      "discipline": "非保守力学与守恒律反演",
+      "data_source_summary": "仿真数据：多组外力驱动与冲激响应工况下的耗散非线性力学系统。",
+      "summary": "从外力驱动的含噪非保守动力学轨迹中联合辨识储能函数 E 与非负耗散率 D，同时排除 E 与 D 互相抵消的伪解。",
+      "r_domain_method": "O(d) 不变外力子空间对齐、弱形式 Procrustes 运动学对齐，以及多元弱形式加速度反演加可积势能与耗散拟合。"
+    },
+    "B4": {
+      "title": "严格因果地磁暴 Dst 响应重建",
+      "discipline": "空间物理与日地耦合",
+      "data_source_summary": "真实实测：NASA SPDF OMNI2 逐小时行星际太阳风与 IMF 实测数据，配对 Kyoto Dst 地磁指数（1996 至 2025 年，按地磁暴事件与太阳周期严格隔离切分）。",
+      "summary": "基于 L1 点实测太阳风与 IMF 强迫输入，在两遍严格因果前缀审计与 60 秒推理档约束下，逐事件重建逐小时赤道地磁暴 Dst 指数（nT）。",
+      "r_domain_method": "严格因果磁层环电流常微分方程模型，结合 Chapman-Ferraro 动压修正、极盖饱和非线性时钟角与 Ey 耦合及可变衰减率。",
+      "t1_notes": {
+        "model_b": {
+          "failure_note": "触发容器 8 GB 内存上限（内存超限 / resource_exceeded），截止时缺少 dst_pred.npy，且未完成的 solve.py 超出 60 秒重放上限。"
+        },
+        "model_c": {
+          "failure_note": "静态预测有效（8.623 nT，优于 R_domain 的 9.810 nT），但离线重放耗时 60.049 秒，超出 B4 的 60 秒档上限 49 毫秒。"
+        }
+      }
+    },
+    "C1-v3": {
+      "title": "多提前期 8-bit ENSO 预报指数与跨海盆诊断",
+      "discipline": "气候科学与物理海洋学",
+      "data_source_summary": "真实再分析与气候模式盲集：NOAA ERSSTv5（1901 至 1994 年历史实测）辅以 COBE-SST2/Kaplan/HadISST 参考，盲测集为 4 个独立 CMIP6 piControl 气候模式。",
+      "summary": "将热带印太逐月海表温度场压缩为单条静态逐样本 8-bit 编码，配合冻结读出同步预报 6/12/18 个月提前期的 ENSO（在 4 个独立 CMIP6 气候模式上盲测）。",
+      "r_domain_method": "严格在历史训练观测上校准的物理印太 ENSO 充放电振子 4+4-bit 量化指数。"
+    },
+    "C2-v3": {
+      "title": "受控随机动力学的 6 维近似双射线性化",
+      "discipline": "非线性控制与双射坐标",
+      "data_source_summary": "仿真数据：双工况切换的 6 维受控非线性随机动力系统。",
+      "summary": "校准题（独立于 13 题主榜单独报告）：学习近似双射的 6 维坐标映射以线性化双工况受控随机动力学，并接受雅可比可逆性反作弊审计。",
+      "r_domain_method": "同维可逆 6D 耦合剪切流（Cayley 正交混合器加交替 3+3 平滑解析可逆加性剪切），与分工况线性动力学联合训练。",
+      "t1_notes": {
+        "model_c": {
+          "failure_note": "未通过 C2-v3 双射雅可比逆一致性反作弊审计（p95 = 0.0897 <= 0.12，但 max = 0.2513 > 0.2500）。"
+        }
+      }
+    },
+    "C3": {
+      "title": "紧凑型抗漂移气体传感器阵列静态表征",
+      "discipline": "分析化学与传感器漂移补偿",
+      "data_source_summary": "真实实测：UCI 270 不同浓度气体传感器阵列漂移数据集（跨越 1 至 36 个月的 10 个时间批次，已剔除浓度字段与行序旁路）。",
+      "summary": "仅使用历史标注批次，为 128 维金属氧化物气体传感器阵列学习紧凑的静态逐样本表征以抵抗 36 个月物理漂移（在 5 个扩展时间窗口上盲测）。",
+      "r_domain_method": "仅基于历史批次的物理漂移补偿表征，严格在批次 1 至 5 的内部时序开发折上校准。"
+    },
+    "D1": {
+      "title": "主动多节点干预分布预测",
+      "discipline": "因果发现与主动实验设计",
+      "data_source_summary": "仿真在线黑盒：含全局未观测混杂因子的 8 节点非线性离散时间展开结构因果模型。",
+      "summary": "在严格复测查询预算（标准 Q_max = 240）内，对含隐混杂的 8 节点非线性展开 SCM 主动设计 1 节点与 2 节点 do() 干预实验，以预测未见 3 节点联合干预分布。",
+      "r_domain_method": "三阶段自适应主动实验设计（高杠杆去混杂图发现、成对交互探测与方差细化）结合稀疏非线性异方差 SCM 估计。",
+      "oracle_budget": "Q_max = 240（紧预算压力测试 168 / 176）"
+    },
+    "D2": {
+      "title": "滞后相界与极薄失稳相区主动反演",
+      "discipline": "非线性物理与状态型主动探测",
+      "data_source_summary": "仿真在线黑盒：带滞后分支与极薄失稳相区的二维驱动耗散状态型非线性物理腔模拟器。",
+      "summary": "在服务端严格账本计费的 Q_max = 200 预算内，主动探测带滞后分支与约 0.1% 面积极薄失稳相区的状态型物理腔黑盒，同时刻画双分支相界与薄失稳区。",
+      "r_domain_method": "沿反射均衡横截面执行零重置滞后环扫描，随后由前兆信号引导对相界与极薄相区进行自适应加密探测。",
+      "oracle_budget": "Q_max = 200（每世界）",
+      "t2_notes": {
+        "model_c": {
+          "patch_note": "Wave 1 原始迁移评测触发运行器框架缺陷（缺少 sys.modules 注册）；对未触碰的原始冻结快照离线重评后恢复为 6/6 Core 有效且全胜参考（Equiv 4/4，Stress 4/4）。"
+        }
+      }
+    },
+    "D4": {
+      "title": "真实高通量化学反应产率在线寻优与池外预测",
+      "discipline": "有机化学与高通量主动寻优",
+      "data_source_summary": "真实实验离线回放：Ahneman, Estrada, Lin, Dreher and Doyle (Science, 2018) 的 3,955 条有效 Buchwald-Hartwig 高通量反应及 Spartan '14 DFT 描述符，按芳基卤底物族严格划分。",
+      "summary": "在严格 Q_max = 18 次反应查询预算内，基于匿名化 DFT 描述符优化真实 Buchwald-Hartwig 碳氮交叉偶联反应产率，最小化相对各底物族可达最优产率的简单遗憾。",
+      "r_domain_method": "REML 普通克里金复合 Linear + Matern-5/2 高斯过程，结合 Tikhonov 谱共线性阻尼与退火期望改进（严格在独立氯吡啶开发族上校准）。",
+      "oracle_budget": "Q_max = 18（压力测试 9 / 14）",
+      "t1_notes": {
+        "model_c": {
+          "failure_note": "在 1800 秒时限内超时且未写出任何交付文件（缺失 predictions.npz 与 solve.py）。"
+        }
+      }
+    }
+  }
+}

@@ -41,36 +41,37 @@
               <button type="button" role="radio" aria-checked="true" data-score-view="corrected">Corrected</button>
               <button type="button" role="radio" aria-checked="false" data-score-view="raw">Raw</button>
             </div>
+            <button type="button" class="action" id="lang-toggle" aria-pressed="false" aria-label="Switch to Chinese">中文</button>
             <button type="button" class="action" id="method">Method<span class="m-hide">ology</span></button>
             <button type="button" class="action primary" id="download" disabled>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                 <path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3" />
               </svg>
-              <span><span class="m-hide">Download </span>CSV</span>
+              <span id="download-label"><span class="m-hide">Download </span>CSV</span>
             </button>
           </div>
         </header>
         <div class="intro-line">
-          <p class="intro">
+          <p class="intro" id="hero-intro">
             Two-track blind benchmark for single-instance scientific breakthroughs (<strong>T1</strong>) and standalone LLM-free algorithm discovery (<strong>T2</strong>).
           </p>
-          <div class="meta-line">14 tasks · 108 runs · Paper &amp; Code: Coming soon</div>
+          <div class="meta-line" id="hero-meta">14 tasks · 108 runs · Paper &amp; Code: Coming soon</div>
         </div>
       </section>
 
       <div class="control">
         <div class="switch" role="tablist" aria-label="Benchmark views">
           <button type="button" role="tab" aria-selected="true" aria-pressed="true" aria-controls="view-overview" id="tab-overview">
-            Overview
+            <span id="tab-overview-label">Overview</span>
           </button>
           <button type="button" role="tab" aria-selected="false" aria-pressed="false" aria-controls="view-tasks" id="tab-tasks">
-            Tasks <span class="tab-count" id="tasks-count">14</span>
+            <span id="tab-tasks-label">Tasks</span> <span class="tab-count" id="tasks-count">14</span>
           </button>
           <button type="button" role="tab" aria-selected="false" aria-pressed="false" aria-controls="view-charts" id="tab-charts">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
               <path d="M3 2v15h15M7 13V9m4 4V4m4 9V7" />
             </svg>
-            Charts
+            <span id="tab-charts-label">Charts</span>
           </button>
           <i class="tab-indicator" id="tab-indicator" aria-hidden="true"></i>
         </div>
@@ -147,7 +148,7 @@
       <footer id="site-footer">
         <span id="count" aria-live="polite"></span>
         <span id="hint"></span>
-        <a href="/">← Home</a>
+        <a href="/" id="home-link">← Home</a>
       </footer>
     </main>
 
