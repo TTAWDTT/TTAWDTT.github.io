@@ -582,6 +582,23 @@ export async function buildSite(options = {}) {
     await syncDirectory(PUBLIC_DIR, OUT_DIR, true);
   }
 
+  // 7b. Emit lowercase /brutescience/ redirect on case-sensitive filesystems (Linux CI / GitHub Pages)
+  const bsCanonicalDir = path.join(OUT_DIR, "BruteScience");
+  const bsLowerDir = path.join(OUT_DIR, "brutescience");
+
+  if (fs.existsSync(path.join(bsCanonicalDir, "index.html"))) {
+    const sameDir =
+      fs.existsSync(bsLowerDir) &&
+      fs.statSync(bsCanonicalDir).ino === fs.statSync(bsLowerDir).ino;
+
+    if (!sameDir) {
+      const bsRedirectHtml =
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=/BruteScience/"><link rel="canonical" href="https://ttawdtt.github.io/BruteScience/"><title>Redirecting to BruteScience</title><script>(function(){window.location.replace("/BruteScience/"+window.location.search+window.location.hash)})();</script></head><body><p>Redirecting to <a href="/BruteScience/">/BruteScience/</a>.</p></body></html>\n';
+
+      writeFileEnsureDir(path.join(bsLowerDir, "index.html"), bsRedirectHtml);
+    }
+  }
+
   // 8. GitHub Pages .nojekyll marker
   writeFileEnsureDir(path.join(OUT_DIR, ".nojekyll"), "");
 

@@ -23,7 +23,7 @@ const parseDir = (v?: string): NavDirection | undefined =>
 const isInternal = (u: URL) =>
   u.origin === W.location.origin &&
   !/\.html$/.test(u.pathname) &&
-  !/^\/(?:cv|gaybench|ocean_solver|assets|blog-images)(?:\/|$)/.test(u.pathname);
+  !/^\/(?:BruteScience|brutescience|cv|gaybench|ocean_solver|assets|blog-images)(?:\/|$)/.test(u.pathname);
 
 function fetchHtml(path: string): Promise<string> {
   const k = norm(path);

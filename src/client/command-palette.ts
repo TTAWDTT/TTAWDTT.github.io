@@ -46,6 +46,7 @@ const PAGES: ReadonlyArray<[string, string, string, string]> = [
   ["papers", "Papers", "/papers", "papers 论文"],
 ];
 const EXPS: ReadonlyArray<[string, string, string, string, string]> = [
+  ["brutescience", "BruteScience · 科研发现双轨盲测基准", "/BruteScience/", "科研评测 ↗", "brutescience v0.3 benchmark science pde enso llm agent astra neon helium"],
   ["gaybench", "GayBench · LLM Gay Index 排行榜", "/gaybench/", "交互评测 ↗", "gaybench leaderboard llm benchmark survey"],
   ["cv", "会议室 3DGS · 室内光场漫游", "/cv/", "WebGL 2 ↗", "cv 3dgs gaussian splatting room"],
   ["ocean", "Ocean Solver · 海洋模式集群看板", "/ocean_solver/", "监控看板 ↗", "ocean solver amoc cluster"],
